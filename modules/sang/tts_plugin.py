@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections import OrderedDict
 import concurrent.futures
 import logging
 import re
 import time
 import unicodedata
-from typing import Any, Optional, Set
+from typing import Any, Callable, Dict, Optional, Set, Tuple
 
 from shared.interfaces import CaptionOutput, OCRSafetyOutput, SpeechOutput
 
@@ -41,6 +42,69 @@ DEFAULT_VOICES = {
 
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _MULTI_SPACE_RE = re.compile(r"\s+")
+_VI_DIACRITIC_RE = re.compile(
+    r"[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]",
+    re.IGNORECASE,
+)
+_EN_MARKER_WORDS = frozenset(
+    {
+        "a", "an", "the", "is", "are", "was", "were", "on", "in", "at", "of",
+        "with", "from", "near", "next", "holding", "sitting", "standing",
+        "table", "bottle", "hand", "person", "man", "woman", "white", "black",
+        "front", "there", "this", "that", "box", "cup", "phone", "car", "street",
+    }
+)
+_TRANSLATION_CACHE: "OrderedDict[str, str]" = OrderedDict()
+_TRANSLATION_CACHE_MAX = 256
+
+
+def looks_like_english(text: str) -> bool:
+    """Heuristically detect English captions so we never mis-translate Vietnamese text."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return False
+    if _VI_DIACRITIC_RE.search(cleaned):
+        return False
+    words = [w.lower() for w in _PUNCT_RE.sub(" ", cleaned).split() if w]
+    if len(words) < 2:
+        return False
+    en_hits = sum(1 for w in words if w in _EN_MARKER_WORDS)
+    return en_hits >= 2 or (len(words) >= 3 and en_hits / float(len(words)) >= 0.25)
+
+
+def translate_en_to_vi(text: str) -> str:
+    """Lightweight zero-VRAM EN->VI translation via deep-translator with LRU cache & safe fallback."""
+    cleaned = _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
+    if not cleaned:
+        return ""
+    if cleaned in _TRANSLATION_CACHE:
+        _TRANSLATION_CACHE.move_to_end(cleaned)
+        return _TRANSLATION_CACHE[cleaned]
+
+    try:
+        from deep_translator import GoogleTranslator
+
+        translated = GoogleTranslator(source="en", target="vi").translate(cleaned)
+        if translated and translated.strip():
+            result = _MULTI_SPACE_RE.sub(" ", translated).strip()
+            _TRANSLATION_CACHE[cleaned] = result
+            if len(_TRANSLATION_CACHE) > _TRANSLATION_CACHE_MAX:
+                _TRANSLATION_CACHE.popitem(last=False)
+            return result
+    except Exception as exc:
+        logger.warning("EN->VI translation unavailable (keeping original text): %s", exc)
+    return cleaned
+
+
+def _truncate_words(text: str, max_words: int) -> str:
+    """Trim text cleanly at a word boundary when exceeding max_words."""
+    cleaned = _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
+    if max_words <= 0 or not cleaned:
+        return cleaned
+    words = cleaned.split()
+    if len(words) <= max_words:
+        return cleaned
+    return " ".join(words[:max_words]).rstrip(",;:")
 
 
 def _normalize_tokens(text: str) -> Set[str]:
@@ -145,8 +209,12 @@ def format_narration(
     caption_out: Optional[CaptionOutput],
     ocr_out: Optional[OCRSafetyOutput] = None,
     lang: str = "vi",
-    max_ocr_chars: int = 160,
+    max_ocr_chars: int = 120,
+    max_caption_words: int = 22,
+    max_total_words: int = 38,
     overlap_threshold: float = 0.75,
+    auto_translate_en_to_vi: bool = False,
+    translator_fn: Optional[Callable[[str], str]] = None,
 ) -> str:
     """Merge caption, OCR text, and spatial safety hint into a concise spoken prompt."""
     is_vi = lang.lower().startswith("vi")
@@ -154,6 +222,13 @@ def format_narration(
 
     raw_caption = (caption_out.caption or "").strip() if caption_out else ""
     is_uncertain = bool(caption_out.is_uncertain) if caption_out else False
+
+    if raw_caption and is_vi and auto_translate_en_to_vi and looks_like_english(raw_caption):
+        tx = translator_fn or translate_en_to_vi
+        raw_caption = (tx(raw_caption) or raw_caption).strip()
+
+    if raw_caption:
+        raw_caption = _truncate_words(raw_caption, max_caption_words)
 
     raw_ocr = (ocr_out.ocr_text or "").strip() if ocr_out else ""
     raw_spatial = (ocr_out.spatial_hint or "").strip() if ocr_out else ""
@@ -185,10 +260,17 @@ def format_narration(
                 ocr_prefix = "Nội dung chữ đọc được: " if is_vi else "Detected text: "
             parts.append(_ensure_period(ocr_prefix + concise_ocr))
 
-    # 4. Non-urgent spatial hint (skip if already mentioned in caption)
+    # 4. Non-urgent spatial hint (skip if already mentioned or if narration is already long)
     if raw_spatial and not is_urgent_hazard:
         combined_so_far = " ".join(parts)
-        if not combined_so_far or _overlap_ratio(raw_spatial, combined_so_far) < overlap_threshold:
+        current_words = len(combined_so_far.split())
+        if (
+            not combined_so_far
+            or (
+                _overlap_ratio(raw_spatial, combined_so_far) < overlap_threshold
+                and (max_total_words <= 0 or current_words + len(raw_spatial.split()) <= max_total_words)
+            )
+        ):
             parts.append(_ensure_period(raw_spatial))
 
     # 5. Safe fallback if everything is empty
@@ -199,7 +281,10 @@ def format_narration(
             else "Could not clearly recognize the image content, please try taking the photo again."
         )
 
-    return _MULTI_SPACE_RE.sub(" ", " ".join(parts)).strip()
+    merged = _MULTI_SPACE_RE.sub(" ", " ".join(parts)).strip()
+    if max_total_words > 0 and len(merged.split()) > max_total_words:
+        merged = _ensure_period(_truncate_words(merged, max_total_words))
+    return merged
 
 
 async def _synthesize_edge_tts_bytes(
@@ -236,22 +321,114 @@ def _run_coro_safely(coro: Any) -> Any:
 
 
 class TTSPlugin:
-    """Assistive Narration Formatter + Edge-TTS speech synthesizer."""
+    """Assistive Narration Formatter + Edge-TTS speech synthesizer with LRU audio cache."""
 
     def __init__(
         self,
         vi_voice: str = DEFAULT_VOICES["vi"],
         en_voice: str = DEFAULT_VOICES["en"],
-        max_ocr_chars: int = 160,
+        max_ocr_chars: int = 120,
+        max_caption_words: int = 22,
+        max_total_words: int = 38,
         synthesize_audio: bool = True,
+        cache_size: int = 128,
+        auto_translate_en_to_vi: bool = True,
+        translator_fn: Optional[Callable[[str], str]] = None,
     ) -> None:
         self.vi_voice = vi_voice
         self.en_voice = en_voice
         self.max_ocr_chars = int(max_ocr_chars)
+        self.max_caption_words = int(max_caption_words)
+        self.max_total_words = int(max_total_words)
         self.synthesize_audio = bool(synthesize_audio)
+        self.cache_size = max(0, int(cache_size))
+        self.auto_translate_en_to_vi = bool(auto_translate_en_to_vi)
+        self.translator_fn = translator_fn
+
+        self._audio_cache: "OrderedDict[Tuple[str, str, str], str]" = OrderedDict()
+        self._cache_hits = 0
+        self._cache_misses = 0
 
     def _select_voice(self, lang: str) -> str:
         return self.vi_voice if lang.lower().startswith("vi") else self.en_voice
+
+    def get_cache_stats(self) -> Dict[str, int]:
+        return {
+            "hits": self._cache_hits,
+            "misses": self._cache_misses,
+            "size": len(self._audio_cache),
+            "max_size": self.cache_size,
+        }
+
+    def clear_cache(self) -> None:
+        self._audio_cache.clear()
+        self._cache_hits = 0
+        self._cache_misses = 0
+
+    async def _synthesize_with_cache(
+        self,
+        spoken_text: str,
+        lang: str,
+        speech_rate: float,
+    ) -> Optional[str]:
+        if not self.synthesize_audio or not spoken_text:
+            return None
+
+        voice = self._select_voice(lang)
+        rate_str = format_rate_string(speech_rate)
+        tts_text = normalize_text_for_speech(spoken_text, lang=lang)
+        cache_key = (voice, rate_str, tts_text)
+
+        if self.cache_size > 0 and cache_key in self._audio_cache:
+            self._audio_cache.move_to_end(cache_key)
+            self._cache_hits += 1
+            return self._audio_cache[cache_key]
+
+        self._cache_misses += 1
+        try:
+            audio_bytes = await _synthesize_edge_tts_bytes(
+                text=tts_text,
+                voice=voice,
+                rate_str=rate_str,
+            )
+            if audio_bytes:
+                audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+                if self.cache_size > 0:
+                    self._audio_cache[cache_key] = audio_b64
+                    if len(self._audio_cache) > self.cache_size:
+                        self._audio_cache.popitem(last=False)
+                return audio_b64
+        except Exception as exc:
+            logger.warning("Edge-TTS synthesis failed (fallback to text only): %s", exc)
+        return None
+
+    async def speak_guidance_async(
+        self,
+        guidance_text: str,
+        lang: str = "vi",
+        speech_rate: float = 1.0,
+    ) -> SpeechOutput:
+        """Fast cached TTS helper for repeated QualityGate warnings (blurry/dark/occluded)."""
+        start = time.perf_counter()
+        spoken_text = _ensure_period(guidance_text)
+        audio_b64 = await self._synthesize_with_cache(spoken_text, lang=lang, speech_rate=speech_rate)
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        return SpeechOutput(
+            spoken_text=spoken_text,
+            audio_base64=audio_b64,
+            latency_ms=round(elapsed_ms, 2),
+        )
+
+    def speak_guidance(
+        self,
+        guidance_text: str,
+        lang: str = "vi",
+        speech_rate: float = 1.0,
+    ) -> SpeechOutput:
+        """Sync helper for QualityGate warnings with <5ms LRU cache hit latency."""
+        return _run_coro_safely(
+            self.speak_guidance_async(guidance_text=guidance_text, lang=lang, speech_rate=speech_rate)
+        )
 
     async def format_and_speak_async(
         self,
@@ -267,25 +444,12 @@ class TTSPlugin:
             ocr_out=ocr_out,
             lang=lang,
             max_ocr_chars=self.max_ocr_chars,
+            max_caption_words=self.max_caption_words,
+            max_total_words=self.max_total_words,
+            auto_translate_en_to_vi=self.auto_translate_en_to_vi,
+            translator_fn=self.translator_fn,
         )
-
-        audio_b64: Optional[str] = None
-        if self.synthesize_audio and spoken_text:
-            voice = self._select_voice(lang)
-            rate_str = format_rate_string(speech_rate)
-            tts_text = normalize_text_for_speech(spoken_text, lang=lang)
-            try:
-                audio_bytes = await _synthesize_edge_tts_bytes(
-                    text=tts_text,
-                    voice=voice,
-                    rate_str=rate_str,
-                )
-                if audio_bytes:
-                    audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
-            except Exception as exc:
-                logger.warning("Edge-TTS synthesis failed (fallback to text only): %s", exc)
-                audio_b64 = None
-
+        audio_b64 = await self._synthesize_with_cache(spoken_text, lang=lang, speech_rate=speech_rate)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         return SpeechOutput(
             spoken_text=spoken_text,
