@@ -1,8 +1,9 @@
 # Dependencies for Sang's Track C (OCR + Spatial Safety + Edge-TTS)
 # Compatible with Google Colab Python 3.13 + preinstalled PyTorch CUDA
-easyocr>=1.7.1
 rapidocr>=2.0.0
-onnxruntime>=1.20.0
+onnxruntime-gpu>=1.20.0; sys_platform == "linux"
+onnxruntime>=1.20.0; sys_platform != "linux"
+easyocr>=1.7.1
 ultralytics>=8.3.0
 edge-tts>=6.1.12
 Pillow>=10.0.0

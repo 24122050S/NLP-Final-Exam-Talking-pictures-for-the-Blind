@@ -307,6 +307,28 @@ def run_ocr_ablation(
             writer.writerows(summaries)
         print(f"\n[SAVED] OCR Ablation table -> {ablation_csv}")
 
+        # Also export a clean Markdown table ready for the NLP final report
+        md_lines = [
+            "# Sang (Track C) — OCR Ablation Study Results",
+            "",
+            "| Experiment | CER (All) ↓ | Word Acc (All) ↑ | CER (VI) ↓ | Word Acc (VI) ↑ | CER (EN) ↓ | Word Acc (EN) ↑ | Mean Latency (ms) |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        ]
+        for row in summaries:
+            if "error" in row:
+                md_lines.append(f"| {row['exp_name']} | ERROR | - | - | - | - | - | - |")
+                continue
+            md_lines.append(
+                f"| {row['exp_name']} | {row.get('mean_cer', '-')} | "
+                f"{(row.get('mean_word_accuracy') or 0) * 100:.2f}% | "
+                f"{row.get('vi_cer', '-')} | {(row.get('vi_word_accuracy') or 0) * 100:.2f}% | "
+                f"{row.get('en_cer', '-')} | {(row.get('en_word_accuracy') or 0) * 100:.2f}% | "
+                f"{row.get('latency_mean_ms', '-')} |"
+            )
+        md_path = out_dir / "sang_ocr_ablation.md"
+        md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+        print(f"[SAVED] OCR Ablation markdown -> {md_path}")
+
     return summaries
 
 

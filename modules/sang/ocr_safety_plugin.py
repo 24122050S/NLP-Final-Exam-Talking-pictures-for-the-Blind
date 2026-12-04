@@ -333,7 +333,7 @@ class OCRSafetyPlugin:
 
     def __init__(
         self,
-        ocr_backend: str = "easyocr",
+        ocr_backend: str = "rapidocr",
         lang: str = "vi",
         min_ocr_confidence: float = 0.30,
         min_det_confidence: float = 0.4,
@@ -342,7 +342,7 @@ class OCRSafetyPlugin:
         easyocr_tuned: bool = True,
         yolo_model_name: str = "yolov8n.pt",
         device: str = "auto",
-        max_image_side: int = 1600,
+        max_image_side: int = 1280,
     ) -> None:
         self.ocr_backend = ocr_backend.lower().strip()
         self.default_lang = lang.lower().strip()
@@ -375,15 +375,64 @@ class OCRSafetyPlugin:
 
         if self.ocr_backend == "rapidocr":
             try:
-                from rapidocr import RapidOCR
+                from rapidocr import EngineType, RapidOCR
 
-                # RapidOCR PP-OCRv6 natively supports "vi" (Vietnamese) and "en" (English)
+                # RapidOCR PP-OCRv6 natively supports "vi" (Vietnamese) and "en" (English).
+                # Skip 180-deg cls since EXIF orientation is already fixed, and cap det side length.
                 target_rec = "vi" if lang_key == "vi" else "en"
-                try:
-                    reader = RapidOCR(params={"Rec.lang_type": target_rec})
-                except Exception as exc:
-                    logger.warning("RapidOCR lang_type=%s fallback to default: %s", target_rec, exc)
-                    reader = RapidOCR()
+                base_params: Dict[str, Any] = {
+                    "Rec.lang_type": target_rec,
+                    "Global.use_cls": False,
+                    "Det.limit_side_len": 736,
+                }
+
+                reader = None
+                if use_gpu:
+                    # Prefer ONNX Runtime CUDA provider if onnxruntime-gpu is installed
+                    has_ort_cuda = False
+                    try:
+                        import onnxruntime as ort
+
+                        has_ort_cuda = "CUDAExecutionProvider" in ort.get_available_providers()
+                    except Exception:
+                        has_ort_cuda = False
+
+                    if has_ort_cuda:
+                        try:
+                            ort_params = dict(base_params)
+                            ort_params["EngineConfig.onnxruntime.use_cuda"] = True
+                            reader = RapidOCR(params=ort_params)
+                            logger.info("RapidOCR (%s) initialized with ONNXRuntime CUDA", target_rec)
+                        except Exception as exc:
+                            logger.warning("RapidOCR ONNX CUDA init failed: %s", exc)
+                            reader = None
+
+                    # Fallback GPU attempt: PyTorch CUDA engine (uses Colab's preinstalled torch)
+                    if reader is None:
+                        try:
+                            torch_params = dict(base_params)
+                            torch_params.update(
+                                {
+                                    "Det.engine_type": EngineType.TORCH,
+                                    "Rec.engine_type": EngineType.TORCH,
+                                    "EngineConfig.torch.use_cuda": True,
+                                }
+                            )
+                            candidate = RapidOCR(params=torch_params)
+                            # Probe with a tiny dummy image because rec_model is lazy-loaded
+                            _ = candidate(np.full((64, 128, 3), 255, dtype=np.uint8))
+                            reader = candidate
+                            logger.info("RapidOCR (%s) initialized with PyTorch CUDA", target_rec)
+                        except Exception as exc:
+                            logger.warning("RapidOCR Torch CUDA unavailable (%s); falling back to ONNX CPU", exc)
+                            reader = None
+
+                if reader is None:
+                    try:
+                        reader = RapidOCR(params=base_params)
+                    except Exception as exc:
+                        logger.warning("RapidOCR base_params fallback to default: %s", exc)
+                        reader = RapidOCR()
             except ImportError:
                 from rapidocr_onnxruntime import RapidOCR
 
