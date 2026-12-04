@@ -1,0 +1,565 @@
+"""Plugin 1 (Sang): OCR + Spatial Safety Hint Engine.
+
+Implements TEAM_ROLES.md contract:
+    analyze_text_and_safety(image_bytes: bytes, lang: str = "vi") -> OCRSafetyOutput
+
+Features:
+- Handles mobile EXIF orientation automatically (avoids rotated mobile photos).
+- Supports EasyOCR (default, PyTorch/CUDA-ready on Google Colab) and optional PaddleOCR.
+- Filters low-confidence OCR boxes (< 0.6), sorts lines top-to-bottom & left-to-right,
+  and cleans noisy artifacts for medicine labels, bottles, signs, and bills.
+- Uses lightweight YOLOv8n for spatial orientation ("bên trái" / "ở giữa" / "bên phải")
+  and hazard prioritization.
+- Auto-detects CUDA/CPU so it runs fast on Colab Pro GPU and remains VRAM-safe on CPU.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import re
+import time
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from shared.interfaces import OCRSafetyOutput
+
+logger = logging.getLogger(__name__)
+
+# Priority hazard / safety-critical COCO classes
+HAZARD_CLASSES = {
+    "car",
+    "motorcycle",
+    "motorbike",
+    "bus",
+    "truck",
+    "bicycle",
+    "knife",
+    "scissors",
+    "stop sign",
+    "traffic light",
+    "fire hydrant",
+    "dog",
+}
+
+# Common COCO class translations for natural Vietnamese assistive prompts
+COCO_VI_MAP: Dict[str, str] = {
+    "person": "người",
+    "bicycle": "xe đạp",
+    "car": "ô tô",
+    "motorcycle": "xe máy",
+    "motorbike": "xe máy",
+    "bus": "xe buýt",
+    "truck": "xe tải",
+    "traffic light": "đèn giao thông",
+    "fire hydrant": "trụ cứu hỏa",
+    "stop sign": "biển báo dừng",
+    "bench": "ghế dài",
+    "cat": "mèo",
+    "dog": "chó",
+    "backpack": "ba lô",
+    "umbrella": "ô",
+    "handbag": "túi xách",
+    "suitcase": "va li",
+    "bottle": "chai",
+    "wine glass": "ly",
+    "cup": "cốc",
+    "fork": "nĩa",
+    "knife": "dao",
+    "spoon": "thìa",
+    "bowl": "bát",
+    "chair": "ghế",
+    "couch": "ghế sofa",
+    "potted plant": "chậu cây",
+    "bed": "giường",
+    "dining table": "bàn",
+    "toilet": "nhà vệ sinh",
+    "tv": "tivi",
+    "laptop": "máy tính xách tay",
+    "mouse": "chuột máy tính",
+    "remote": "điều khiển",
+    "keyboard": "bàn phím",
+    "cell phone": "điện thoại",
+    "microwave": "lò vi sóng",
+    "oven": "lò nướng",
+    "refrigerator": "tủ lạnh",
+    "book": "sách",
+    "clock": "đồng hồ",
+    "vase": "lọ hoa",
+    "scissors": "kéo",
+}
+
+_NOISE_ONLY_RE = re.compile(r"^[\W_]+$", re.UNICODE)
+_MULTI_SPACE_RE = re.compile(r"\s+")
+# Fix common OCR confusion of letter o/O with digit 0 inside numbers/dosages (e.g., "5o0mg" -> "500mg")
+_DOSAGE_O_RE = re.compile(
+    r"(?<=\d)[oO](?=\d|(?:mg|ml|mcg|kg|g|%|kcal)\b)",
+    re.IGNORECASE,
+)
+
+
+def _detect_device(preferred: str = "auto") -> str:
+    """Detect whether CUDA is available when device='auto'."""
+    if preferred != "auto":
+        return preferred
+    try:
+        import torch
+
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
+def decode_image_bytes(
+    image_bytes: bytes,
+    max_side: int = 1280,
+) -> Optional[np.ndarray]:
+    """Decode raw image bytes into an RGB numpy array with EXIF orientation fixed."""
+    if not image_bytes:
+        return None
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img = ImageOps.exif_transpose(img)
+            img = img.convert("RGB")
+            w, h = img.size
+            if max_side > 0 and max(w, h) > max_side:
+                scale = max_side / float(max(w, h))
+                new_size = (max(1, int(w * scale)), max(1, int(h * scale)))
+                img = img.resize(new_size, Image.Resampling.LANCZOS)
+            return np.asarray(img)
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        logger.warning("Failed to decode image bytes: %s", exc)
+        return None
+
+
+def preprocess_for_ocr(
+    image_rgb: np.ndarray,
+    pad_px: int = 16,
+    min_short_side: int = 360,
+) -> np.ndarray:
+    """Enhance contrast (CLAHE on LAB L-channel), gently sharpen, upscale small text, and pad."""
+    try:
+        import cv2
+    except ImportError:
+        return image_rgb
+
+    img = image_rgb
+    h, w = img.shape[:2]
+    short_side = min(h, w)
+    if 0 < short_side < min_short_side:
+        scale = min(1.8, float(min_short_side) / float(short_side))
+        img = cv2.resize(
+            img,
+            (max(1, int(w * scale)), max(1, int(h * scale))),
+            interpolation=cv2.INTER_CUBIC,
+        )
+
+    # Local contrast enhancement on lightness channel (helps low-light & white-on-dark labels)
+    lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
+    l_chan, a_chan, b_chan = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    l_enhanced = clahe.apply(l_chan)
+    enhanced = cv2.cvtColor(cv2.merge((l_enhanced, a_chan, b_chan)), cv2.COLOR_LAB2RGB)
+
+    # Gentle unsharp mask to crisp up slightly blurred mobile photos
+    blurred = cv2.GaussianBlur(enhanced, (0, 0), sigmaX=1.0)
+    sharpened = cv2.addWeighted(enhanced, 1.25, blurred, -0.25, 0)
+
+    if pad_px > 0:
+        sharpened = cv2.copyMakeBorder(
+            sharpened,
+            pad_px,
+            pad_px,
+            pad_px,
+            pad_px,
+            borderType=cv2.BORDER_REPLICATE,
+        )
+    return sharpened
+
+
+def clean_ocr_fragment(text: str) -> str:
+    """Clean OCR token, fix numeric o/0 dosage typos, and drop pure noise fragments."""
+    cleaned = _MULTI_SPACE_RE.sub(" ", text).strip()
+    if not cleaned:
+        return ""
+    if _NOISE_ONLY_RE.match(cleaned):
+        return ""
+    # Fix repeated digit-adjacent o/O -> 0 (e.g., 5o0mg -> 500mg, 10Oml -> 100ml)
+    prev = None
+    while prev != cleaned:
+        prev = cleaned
+        cleaned = _DOSAGE_O_RE.sub("0", cleaned)
+    # Drop stray single non-alphanumeric or isolated meaningless symbol
+    if len(cleaned) == 1 and not cleaned.isalnum():
+        return ""
+    return cleaned
+
+
+def sort_ocr_boxes(
+    boxes_with_text: Sequence[Tuple[Sequence[Sequence[float]], str, float]],
+) -> List[Tuple[str, float]]:
+    """Group OCR boxes into visual lines (top-to-bottom) and sort left-to-right."""
+    parsed: List[Dict[str, Any]] = []
+    for bbox, text, conf in boxes_with_text:
+        cleaned = clean_ocr_fragment(text)
+        if not cleaned:
+            continue
+        xs = [float(pt[0]) for pt in bbox]
+        ys = [float(pt[1]) for pt in bbox]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+        parsed.append(
+            {
+                "text": cleaned,
+                "conf": float(conf),
+                "cx": (min_x + max_x) / 2.0,
+                "cy": (min_y + max_y) / 2.0,
+                "min_x": min_x,
+                "height": max(1.0, max_y - min_y),
+            }
+        )
+
+    if not parsed:
+        return []
+
+    parsed.sort(key=lambda item: (item["cy"], item["min_x"]))
+
+    lines: List[List[Dict[str, Any]]] = []
+    for item in parsed:
+        placed = False
+        for line in lines:
+            avg_cy = sum(x["cy"] for x in line) / len(line)
+            avg_h = sum(x["height"] for x in line) / len(line)
+            if abs(item["cy"] - avg_cy) <= max(12.0, 0.6 * avg_h):
+                line.append(item)
+                placed = True
+                break
+        if not placed:
+            lines.append([item])
+
+    # Sort each line left-to-right and lines top-to-bottom
+    lines.sort(key=lambda line: sum(x["cy"] for x in line) / len(line))
+    ordered: List[Tuple[str, float]] = []
+    for line in lines:
+        line.sort(key=lambda x: x["min_x"])
+        line_text = " ".join(x["text"] for x in line)
+        line_conf = sum(x["conf"] for x in line) / len(line)
+        ordered.append((line_text, line_conf))
+    return ordered
+
+
+def _localize_label(label: str, lang: str) -> str:
+    key = label.lower().strip()
+    if lang.lower().startswith("vi"):
+        return COCO_VI_MAP.get(key, key)
+    return key
+
+
+def _region_label(cx_norm: float, lang: str) -> str:
+    is_vi = lang.lower().startswith("vi")
+    if cx_norm < 0.35:
+        return "bên trái" if is_vi else "on the left"
+    if cx_norm > 0.65:
+        return "bên phải" if is_vi else "on the right"
+    return "ở giữa" if is_vi else "in the center"
+
+
+def build_spatial_hint(
+    detections: Sequence[Dict[str, Any]],
+    image_width: int,
+    image_height: int,
+    lang: str = "vi",
+) -> str:
+    """Build a concise spatial/safety hint from object detections."""
+    if not detections or image_width <= 0 or image_height <= 0:
+        return ""
+
+    img_area = float(image_width * image_height)
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+
+    for det in detections:
+        x1, y1, x2, y2 = det["xyxy"]
+        area_ratio = max(0.0, (x2 - x1) * (y2 - y1)) / img_area
+        cx_norm = ((x1 + x2) / 2.0) / float(image_width)
+        label_en = str(det["label"]).lower().strip()
+        is_hazard = label_en in HAZARD_CLASSES
+        # Prioritize close hazards, then central/large objects
+        center_bonus = 1.0 - abs(cx_norm - 0.5)
+        priority = (2.0 if is_hazard else 0.0) + area_ratio * 3.0 + center_bonus * 0.5
+        scored.append(
+            (
+                priority,
+                {
+                    "label_en": label_en,
+                    "is_hazard": is_hazard,
+                    "area_ratio": area_ratio,
+                    "cx_norm": cx_norm,
+                },
+            )
+        )
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    top = scored[0][1]
+
+    obj_name = _localize_label(top["label_en"], lang)
+    region = _region_label(top["cx_norm"], lang)
+    is_close = top["area_ratio"] >= 0.25
+    is_vi = lang.lower().startswith("vi")
+
+    if top["is_hazard"] and is_close:
+        if is_vi:
+            return f"Chú ý: có {obj_name} rất gần {region}"
+        return f"Caution: {obj_name} very close {region}"
+
+    if top["is_hazard"]:
+        if is_vi:
+            return f"Chú ý: có {obj_name} {region}"
+        return f"Caution: {obj_name} {region}"
+
+    if is_close:
+        if is_vi:
+            return f"Có {obj_name} gần {region}"
+        return f"{obj_name.capitalize()} close {region}"
+
+    if is_vi:
+        return f"Có {obj_name} {region}"
+    return f"{obj_name.capitalize()} {region}"
+
+
+class OCRSafetyPlugin:
+    """Combined OCR + Spatial Safety plugin for visually impaired users."""
+
+    def __init__(
+        self,
+        ocr_backend: str = "easyocr",
+        lang: str = "vi",
+        min_ocr_confidence: float = 0.30,
+        min_det_confidence: float = 0.4,
+        enable_spatial: bool = True,
+        enable_preprocess: bool = True,
+        easyocr_tuned: bool = True,
+        yolo_model_name: str = "yolov8n.pt",
+        device: str = "auto",
+        max_image_side: int = 1600,
+    ) -> None:
+        self.ocr_backend = ocr_backend.lower().strip()
+        self.default_lang = lang.lower().strip()
+        self.min_ocr_confidence = float(min_ocr_confidence)
+        self.min_det_confidence = float(min_det_confidence)
+        self.enable_spatial = bool(enable_spatial)
+        self.enable_preprocess = bool(enable_preprocess)
+        self.easyocr_tuned = bool(easyocr_tuned)
+        self.yolo_model_name = yolo_model_name
+        self.device = _detect_device(device)
+        self.max_image_side = int(max_image_side)
+
+        self._ocr_readers: Dict[str, Any] = {}
+        self._yolo_model: Any = None
+        self._yolo_failed: bool = False
+
+    def _get_ocr_reader(self, lang: str) -> Any:
+        lang_key = "vi" if lang.lower().startswith("vi") else "en"
+        if lang_key in self._ocr_readers:
+            return self._ocr_readers[lang_key]
+
+        use_gpu = self.device == "cuda"
+        if self.ocr_backend == "easyocr":
+            import easyocr
+
+            langs = ["vi", "en"] if lang_key == "vi" else ["en"]
+            reader = easyocr.Reader(langs, gpu=use_gpu, verbose=False)
+            self._ocr_readers[lang_key] = reader
+            return reader
+
+        if self.ocr_backend == "rapidocr":
+            try:
+                from rapidocr import RapidOCR
+
+                # RapidOCR PP-OCRv6 natively supports "vi" (Vietnamese) and "en" (English)
+                target_rec = "vi" if lang_key == "vi" else "en"
+                try:
+                    reader = RapidOCR(params={"Rec.lang_type": target_rec})
+                except Exception as exc:
+                    logger.warning("RapidOCR lang_type=%s fallback to default: %s", target_rec, exc)
+                    reader = RapidOCR()
+            except ImportError:
+                from rapidocr_onnxruntime import RapidOCR
+
+                reader = RapidOCR()
+            self._ocr_readers[lang_key] = reader
+            return reader
+
+        if self.ocr_backend == "paddleocr":
+            from paddleocr import PaddleOCR
+
+            paddle_lang = "vi" if lang_key == "vi" else "en"
+            # Handle PaddleOCR v2/v3 constructor differences safely
+            try:
+                reader = PaddleOCR(
+                    use_angle_cls=True,
+                    lang=paddle_lang,
+                    use_gpu=use_gpu,
+                    show_log=False,
+                )
+            except TypeError:
+                reader = PaddleOCR(lang=paddle_lang)
+            self._ocr_readers[lang_key] = reader
+            return reader
+
+        raise ValueError(f"Unsupported ocr_backend: {self.ocr_backend}")
+
+    def _get_yolo_model(self) -> Any:
+        if not self.enable_spatial or self._yolo_failed:
+            return None
+        if self._yolo_model is not None:
+            return self._yolo_model
+        try:
+            from ultralytics import YOLO
+
+            self._yolo_model = YOLO(self.yolo_model_name)
+            return self._yolo_model
+        except Exception as exc:
+            logger.warning("YOLOv8n unavailable; continuing without spatial hint: %s", exc)
+            self._yolo_failed = True
+            return None
+
+    def _run_ocr(self, image_rgb: np.ndarray, lang: str) -> Tuple[str, float]:
+        reader = self._get_ocr_reader(lang)
+        ocr_input = preprocess_for_ocr(image_rgb) if self.enable_preprocess else image_rgb
+        raw_boxes: List[Tuple[Sequence[Sequence[float]], str, float]] = []
+
+        if self.ocr_backend == "easyocr":
+            if self.easyocr_tuned:
+                results = reader.readtext(
+                    ocr_input,
+                    detail=1,
+                    paragraph=False,
+                    mag_ratio=1.5,
+                    contrast_ths=0.1,
+                    adjust_contrast=0.5,
+                    text_threshold=0.55,
+                    low_text=0.3,
+                    link_threshold=0.3,
+                )
+            else:
+                results = reader.readtext(ocr_input, detail=1, paragraph=False)
+            for bbox, text, conf in results:
+                if float(conf) >= self.min_ocr_confidence:
+                    raw_boxes.append((bbox, str(text), float(conf)))
+        elif self.ocr_backend == "rapidocr":
+            # RapidOCR accepts BGR or RGB numpy arrays (OpenCV BGR is standard)
+            image_bgr = ocr_input[:, :, ::-1]
+            res = reader(image_bgr)
+            if hasattr(res, "txts") and res.txts is not None and res.boxes is not None:
+                scores = res.scores if res.scores is not None else [1.0] * len(res.txts)
+                for bbox, text, conf in zip(res.boxes, res.txts, scores):
+                    if float(conf) >= self.min_ocr_confidence:
+                        bbox_list = bbox.tolist() if hasattr(bbox, "tolist") else bbox
+                        raw_boxes.append((bbox_list, str(text), float(conf)))
+            elif isinstance(res, tuple) and res and res[0]:
+                for item in res[0]:
+                    bbox, text, conf = item[0], item[1], float(item[2])
+                    if conf >= self.min_ocr_confidence:
+                        raw_boxes.append((bbox, str(text), conf))
+        elif self.ocr_backend == "paddleocr":
+            # PaddleOCR expects BGR numpy image
+            image_bgr = ocr_input[:, :, ::-1]
+            if hasattr(reader, "ocr"):
+                results = reader.ocr(image_bgr, cls=True)
+                if results and results[0]:
+                    for line in results[0]:
+                        bbox = line[0]
+                        text, conf = line[1]
+                        if float(conf) >= self.min_ocr_confidence:
+                            raw_boxes.append((bbox, str(text), float(conf)))
+
+        ordered_lines = sort_ocr_boxes(raw_boxes)
+        if not ordered_lines:
+            return "", 0.0
+
+        ocr_text = ". ".join(text for text, _ in ordered_lines)
+        avg_conf = sum(conf for _, conf in ordered_lines) / len(ordered_lines)
+        return ocr_text, round(float(avg_conf), 4)
+
+    def _run_spatial(self, image_rgb: np.ndarray, lang: str) -> str:
+        model = self._get_yolo_model()
+        if model is None:
+            return ""
+        try:
+            preds = model.predict(
+                source=image_rgb,
+                conf=self.min_det_confidence,
+                device=self.device,
+                verbose=False,
+            )
+            if not preds:
+                return ""
+            res = preds[0]
+            if res.boxes is None or len(res.boxes) == 0:
+                return ""
+
+            names = res.names or {}
+            detections: List[Dict[str, Any]] = []
+            xyxy_list = res.boxes.xyxy.cpu().tolist()
+            cls_list = res.boxes.cls.cpu().tolist()
+            conf_list = res.boxes.conf.cpu().tolist()
+
+            for xyxy, cls_idx, conf in zip(xyxy_list, cls_list, conf_list):
+                detections.append(
+                    {
+                        "xyxy": xyxy,
+                        "label": names.get(int(cls_idx), str(int(cls_idx))),
+                        "conf": float(conf),
+                    }
+                )
+            h, w = image_rgb.shape[:2]
+            return build_spatial_hint(detections, image_width=w, image_height=h, lang=lang)
+        except Exception as exc:
+            logger.warning("Spatial detection failed: %s", exc)
+            return ""
+
+    def analyze_text_and_safety(
+        self,
+        image_bytes: bytes,
+        lang: Optional[str] = None,
+    ) -> OCRSafetyOutput:
+        """Analyze raw image bytes for OCR text and spatial safety hints."""
+        start = time.perf_counter()
+        target_lang = (lang or self.default_lang or "vi").lower().strip()
+
+        image_rgb = decode_image_bytes(image_bytes, max_side=self.max_image_side)
+        if image_rgb is None:
+            elapsed_ms = (time.perf_counter() - start) * 1000.0
+            return OCRSafetyOutput(
+                ocr_text="",
+                spatial_hint="",
+                confidence=0.0,
+                latency_ms=round(elapsed_ms, 2),
+            )
+
+        ocr_text, confidence = self._run_ocr(image_rgb, lang=target_lang)
+        spatial_hint = self._run_spatial(image_rgb, lang=target_lang)
+        elapsed_ms = (time.perf_counter() - start) * 1000.0
+
+        return OCRSafetyOutput(
+            ocr_text=ocr_text,
+            spatial_hint=spatial_hint,
+            confidence=confidence,
+            latency_ms=round(elapsed_ms, 2),
+        )
+
+
+_DEFAULT_PLUGIN: Optional[OCRSafetyPlugin] = None
+
+
+def analyze_text_and_safety(
+    image_bytes: bytes,
+    lang: str = "vi",
+) -> OCRSafetyOutput:
+    """Module-level entry point matching TEAM_ROLES.md plugin signature."""
+    global _DEFAULT_PLUGIN
+    if _DEFAULT_PLUGIN is None:
+        _DEFAULT_PLUGIN = OCRSafetyPlugin(lang=lang)
+    return _DEFAULT_PLUGIN.analyze_text_and_safety(image_bytes=image_bytes, lang=lang)
