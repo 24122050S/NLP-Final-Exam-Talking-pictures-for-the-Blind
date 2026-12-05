@@ -1,0 +1,184 @@
+{
+  "source_archive": "Dataset- History-23125009_23125018_23125019_23125090.zip",
+  "ocr_ablation": [
+    {
+      "exp_name": "Exp A: EasyOCR Baseline (conf=0.60, raw)",
+      "backend": "easyocr",
+      "num_samples": 10,
+      "mean_cer": 0.5057,
+      "mean_word_accuracy": 0.3785,
+      "mean_token_f1": 0.5834,
+      "latency_mean_ms": 368.51,
+      "latency_p50_ms": 260.09
+    },
+    {
+      "exp_name": "Exp B: EasyOCR Improved (conf=0.30, CLAHE+tuned)",
+      "backend": "easyocr",
+      "num_samples": 10,
+      "mean_cer": 0.4434,
+      "mean_word_accuracy": 0.3748,
+      "mean_token_f1": 0.6316,
+      "latency_mean_ms": 507.57,
+      "latency_p50_ms": 445.39
+    },
+    {
+      "exp_name": "Exp C: RapidOCR PP-OCRv6 (conf=0.30, CLAHE)",
+      "backend": "rapidocr",
+      "num_samples": 10,
+      "mean_cer": 0.3888,
+      "mean_word_accuracy": 0.3298,
+      "mean_token_f1": 0.5629,
+      "latency_mean_ms": 664.64,
+      "latency_p50_ms": 709.06
+    },
+    {
+      "exp_name": "Exp D: RapidOCR + VietOCR Hybrid (conf=0.30, CLAHE)",
+      "backend": "rapidocr_vietocr",
+      "num_samples": 10,
+      "mean_cer": 0.351,
+      "mean_word_accuracy": 0.5118,
+      "mean_token_f1": 0.89,
+      "latency_mean_ms": 524.32,
+      "latency_p50_ms": 481.35
+    }
+  ],
+  "exp_d_details": [
+    {
+      "id": "hist_01",
+      "category": "timeline",
+      "cer": 0.2,
+      "word_accuracy": 0.7333,
+      "token_f1": 1.0,
+      "latency_ms": 386.39,
+      "ground_truth": "Chúa Giê-su ra đời Trước Công nguyên Công nguyên 2000 1000 1 1000 2000",
+      "prediction": "Chúa Giê-su. Trước Công nguyên ra đời Công nguyên. 2000 1000 1 1000 2000"
+    },
+    {
+      "id": "hist_02",
+      "category": "org_chart",
+      "cer": 0.4235,
+      "word_accuracy": 0.5714,
+      "token_f1": 0.85,
+      "latency_ms": 352.84,
+      "ground_truth": "ĐẠI HỘI NHÂN DÂN Bầu ra Hội đồng 500 người Toà án 6 000 thẩm phán Hội đồng 10 tư lệnh",
+      "prediction": "ĐẠI HỘI NHÂN DÂN. Hội Hội. đồng Toà án 6 000 đồng. 500 thầm phản 10 tư. người lệnh"
+    },
+    {
+      "id": "hist_03",
+      "category": "concept_diagram",
+      "cer": 0.53,
+      "word_accuracy": 0.2449,
+      "token_f1": 1.0,
+      "latency_ms": 576.31,
+      "ground_truth": "NỘI DUNG CẢI CÁCH TÔN GIÁO Phê phán những hành vi không chuẩn mực của Giáo hoàng Chỉ trích mạnh mẽ những giáo lí giả dối của Giáo hội Đòi bãi bỏ những hủ tục lễ nghi phiền toái Ủng hộ việc làm giàu của giai cấp tư sản",
+      "prediction": "NỘI DUNG CẢI CÁCH TÔN GIÁO. Phê phán những Chỉ trích Đòi bãi bỏ những Ủng hộ việc làm. hành vi không mạnh mẽ những hủ tục, lễ nghi giàu của giai cấp. chuẩn mực của giáo lí giả dối phiền toái. tư sản.. Giáo hoàng. của Giáo hội."
+    },
+    {
+      "id": "hist_04",
+      "category": "timeline",
+      "cer": 0.4103,
+      "word_accuracy": 0.4576,
+      "token_f1": 0.8889,
+      "latency_ms": 659.28,
+      "ground_truth": "Triều Nguyên 1271 1368 618 907 960 1279 1644 1911 Triều Đường Triều Tống Triều Minh Triều Thanh Trung Quốc Ấn Độ Vương triều Gúp-ta Thế kỉ VII XII bị chia xẻ và ngoại tộc xâm nhập Vương triều Đê-li Vương triều Mô-gôn 320 500 606 648 1206 1526 Giữa TK XIX Vương triều Hác-sa",
+      "prediction": "Triều Nguyên. (12711311668). 618) Triều Đường 007/060 Triều Tống 1279 Triều Minh 1644) Triều Thanh 191D. Trung Quốc. Ấn Độ. Vương tiều Thế kỉ VII ? XII: bị chia xẻ Vương triều Đê-Ii Vương triều Mô-gôn. Gúp-ta và ngoại tộc xâm nhập. 320 (500) 606 648) (1206) 1526) Giữa. Vương triều TK XIX. Hác-sa"
+    },
+    {
+      "id": "hist_05",
+      "category": "timeline",
+      "cer": 0.418,
+      "word_accuracy": 0.4507,
+      "token_f1": 0.9388,
+      "latency_ms": 753.58,
+      "ground_truth": "12 1773 7 1776 10 1781 Nhân dân cảng Bô-xtơn tấn công ba tàu chở chè của Anh Hợp chúng quốc Mỹ được thành lập Chiến thắng I-oóc-tao Chiến tranh kết thúc Chiến tranh bùng nổ Chiến thắng Xa-ra-tô-ga bước ngoặt của cuộc chiến tranh Kí Hiệp ước Véc-xai Anh công nhận nền độc lập của 13 thuộc địa 4 1775 10 1777 1783",
+      "prediction": "12 - 1773) 7-1776 10 1781. Nhân dân cảng Bô-xtơn Hợp chúng quốc Mỹ Chiến thắng 1-0óc-tao.. tấn công ba tàu chở chè được thành lập Chiến tranh kết thúc. của Anh. Chiến tranh bùng nổ Chiến thắng Xa-ra-tô-ga, Kí Hiệp ước Véc-xai, Anh. KẾT NỐI bước ngoặt của cuộc chiến tranh công nhận nền độc lập của 13 thuộc địa. 4-1775) VỚI CUỐC SỐNG 10 1777) 1783)"
+    },
+    {
+      "id": "hist_06",
+      "category": "timeline",
+      "cer": 0.519,
+      "word_accuracy": 0.3404,
+      "token_f1": 1.0,
+      "latency_ms": 636.53,
+      "ground_truth": "1914 Giai đoạn thứ nhất 1916 Giai đoạn thứ hai 11 1918 Đức tuyên chiến với Nga sau đó là Pháp Diễn ra chủ yếu ở châu Âu Mỹ tham chiến cùng phe Hiệp ước Nga rút khỏi chiến tranh Đức đầu hàng Chiến tranh kết thúc",
+      "prediction": "1914 Giai đoạn 1916 Giai đoạn 11 - 1918. thứ nhất thứ hai. Đức tuyên chiến với Nga, sau đó - Mỹ tham chiến cùng phe Hiệp ước Đức đầu hàng. là Pháp Nga rút khỏi chiến tranh Chiến tranh kết thúc. Diễn ra chủ yếu ở châu Âu"
+    },
+    {
+      "id": "hist_07",
+      "category": "chart",
+      "cer": 0.1765,
+      "word_accuracy": 0.5806,
+      "token_f1": 0.7458,
+      "latency_ms": 352.16,
+      "ground_truth": "Triệu km2 Triệu người 15 60 55,5 12 50 10,6 40 9 30 6 20 3 10 0,9 6,0 0 1876 1914 Năm Diện tích Dân số",
+      "prediction": "Triệu km? Triệu người. 5555. 12 50. 10.8. 40. g. 30. 20. 3 6,0 10. 0,9. 0 1. 1876 1914 Năm. Diên tích Dân số"
+    },
+    {
+      "id": "hist_08",
+      "category": "chart",
+      "cer": 0.3173,
+      "word_accuracy": 0.5714,
+      "token_f1": 0.7451,
+      "latency_ms": 341.62,
+      "ground_truth": "Triệu km2 Triệu người 40 400 393,5 33,5 30 300 251,9 22,5 20 200 10 100 0 1876 1914 Năm Diện tích Dân số",
+      "prediction": "SỞNG Triều người. 40 393,5 400. 33,5. 30 251,9 300. 20 200. 100. 1876 1914 Năm. Diên tích Dần số"
+    },
+    {
+      "id": "hist_09",
+      "category": "chart",
+      "cer": 0.0385,
+      "word_accuracy": 0.8636,
+      "token_f1": 0.9048,
+      "latency_ms": 293.87,
+      "ground_truth": "GDP tỉ USD 2 000 1 810 1 500 1 140 1 000 576 500 330 0 1991 2000 2010 2021 Năm",
+      "prediction": "GDP. (tỉ USD). 2 000 1810. 1 500. 1 140. 1 000. 576. 500 330. 1991 2000 2010 2021 Năm"
+    },
+    {
+      "id": "hist_10",
+      "category": "historical_map",
+      "cer": 0.4772,
+      "word_accuracy": 0.3038,
+      "token_f1": 0.8263,
+      "latency_ms": 890.62,
+      "ground_truth": "TỐNG HOÀNH SƠN UNG CHÂU QUẢNG NGUYÊN LƯU KỶ THÁI BÌNH MÔN HOÀNG KIM MẢN TƯ MINH VĨNH BÌNH THIÊN LONG KHÂM CHÂU THÂN CẢNH PHÚC CỔ VẠN LIÊM CHÂU ĐẠI VIỆT QUAN LANG VI THỦ AN TÔ MẬU VĨNH AN LÝ THƯỜNG KIỆT THIÊN ĐỨC THĂNG LONG SÔNG HỒNG BIỂN ĐÔNG CHÚ THÍCH Quân Lý Thường Kiệt tấn công Quân Tôn Đản tấn công Thành quân Tống Trạm quân Tống Tướng Lý Sông Đường biên giới ngày nay",
+      "prediction": "HOÀNH SƠN S.HỮU GIANG TỐNG. QUẢNG UNG CHÂU. GGUYÊN. LƯU KỲ Thái bình. HOÀNG KIM MẦN MÔN TƯ MINH KHÂN CUNG. THIÊN LONG. THÂN CẢNH? PHÚC VĨNH BÌNH CỔVAN khâm CHÂU TÂY GIANG. J QUAN LANG Tổ Trậu rr CHÂU) Liêm 1. ĐẠI VIỆT VI THỦ AN VINH ANH. THIÊN LÝ THƯỜNG KIẾT. ĐỨC. CHÚ THÍCH. THĂNG LONG Quân Lý Thường Kiệt. tấn công. SÔNG HỒNG BIỂN ĐÔNG Trạm quân Tống Thành quân Tống Quân Tôn Đản tấn công. Tướng Lý. Sông. Đường biên giới ngày nay"
+    }
+  ],
+  "tts_eval": {
+    "num_captions": 20,
+    "markdown_clean_rate": 1.0,
+    "word_budget_pass_rate": 1.0,
+    "avg_words_concise": 20.2,
+    "avg_words_medium": 56.4,
+    "avg_words_detailed": 167.6,
+    "tts_miss_mean_ms": 1000.01,
+    "tts_cache_hit_mean_ms": 0.94,
+    "tts_audio_samples_ok": 5,
+    "cache_stats": {
+      "hits": 5,
+      "misses": 5,
+      "size": 5,
+      "max_size": 128
+    },
+    "previews": [
+      {
+        "id": "hist_01",
+        "book": "Lich Su va Dia Li 6",
+        "concise": "Hình ảnh là một sơ đồ thời gian, thể hiện quá trình phát triển của một khái niệm nào đó, có lẽ.",
+        "normalized_medium": "Hình ảnh là một sơ đồ thời gian, thể hiện quá trình phát triển của một khái niệm nào đó, có lẽ là liên quan đến công nghệ hoặc một lĩnh vực cụ thể. Sơ đồ được trình bày trên một đường kẻ ngang, kéo dài từ khoảng 1000 đến 2000."
+      },
+      {
+        "id": "hist_02",
+        "book": "Lich Su va Dia Li 6",
+        "concise": "Hình ảnh này thể hiện một sơ đồ tổ chức, tập trung vào Đại Hội Nhân Dân.",
+        "normalized_medium": "Hình ảnh này thể hiện một sơ đồ tổ chức, tập trung vào Đại Hội Nhân Dân. Hình ảnh là một sơ đồ cây, thể hiện mối quan hệ giữa Đại Hội Nhân Dân và các cơ quan trực thuộc. Đại Hội Nhân Dân được đặt ở trung tâm, là đối tượng chính của sơ đồ."
+      },
+      {
+        "id": "hist_03",
+        "book": "Lich Su va Dia Li 7",
+        "concise": "Hình ảnh này là một sơ đồ phân loại các nội dung cần sử dụng cải cách tôn giáo.",
+        "normalized_medium": "Hình ảnh này là một sơ đồ phân loại các nội dung cần sử dụng cải cách tôn giáo. Sơ đồ được trình bày trên một nền màu xanh nhạt. Phần chính của sơ đồ là một đường kẻ ngang chia thành bốn phần, mỗi phần được đánh dấu bằng một tiêu đề: Phê phán những hành vi không chuẩn mực của Giáo hoàng."
+      }
+    ]
+  }
+}

@@ -204,14 +204,104 @@ def translate_en_to_vi(text: str, mode: str = "auto") -> str:
     return cleaned
 
 
-def _truncate_words(text: str, max_words: int) -> str:
-    """Trim text cleanly at a word boundary when exceeding max_words."""
+_MD_PREAMBLE_RE = re.compile(
+    r"^\s*(?:(?:dưới\s+)?đây là\s+)?(?:bản\s+)?mô tả(?:\s+chi tiết)?(?:\s+về)?(?:\s+hình ảnh|\s+bức tranh|\s+trang tài liệu)?\s*[:：-]\s*",
+    re.IGNORECASE,
+)
+_MD_SECTION_HEADING_RE = re.compile(
+    r"^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:\d+[\.\)]\s*)?"
+    r"(?:mô tả\s+tổng\s+quan|tổng\s+quan|bối\s+cảnh[^:\n]{0,70}|đối\s+tượng\s+chính|chi\s+tiết[^:\n]{0,40}|kết\s+luận|tóm\s+tắt)"
+    r"\s*[:：]?\s*(?:\*\*|__)?\s*$",
+    re.IGNORECASE,
+)
+_MD_INLINE_LABEL_RE = re.compile(
+    r"(?:\*\*|__)\s*(?:\d+[\.\)]\s*)?"
+    r"(?:mô tả\s+tổng\s+quan|tổng\s+quan|đối\s+tượng\s+chính|bối\s+cảnh)\s*[:：]\s*(?:\*\*|__)",
+    re.IGNORECASE,
+)
+_MD_BULLET_RE = re.compile(r"^\s*(?:[-*•]+|\d+[\.\)])\s+")
+_ROMAN_CONTEXT_RE = re.compile(
+    r"\b(thế\s+k[ỉỷ]|tk\.?|chương|phần|tập|giai\s+đoạn|thời\s+k[ìỳ]|k[ìỳ]|đợt)\s+"
+    r"([IVX]{1,6})(?:\s*[-–—]\s*([IVX]{1,6}))?\b",
+    re.IGNORECASE,
+)
+_ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+_DETAIL_MODE_BUDGETS: Dict[str, Tuple[int, int]] = {
+    "concise": (22, 38),
+    "medium": (65, 90),
+    "history_short": (65, 90),
+    "detailed": (180, 220),
+    "book": (180, 220),
+}
+
+
+def _roman_to_int(roman: str) -> Optional[int]:
+    s = (roman or "").upper().strip()
+    if not s or any(ch not in _ROMAN_VALUES for ch in s):
+        return None
+    total = 0
+    prev = 0
+    for ch in reversed(s):
+        val = _ROMAN_VALUES[ch]
+        if val < prev:
+            total -= val
+        else:
+            total += val
+            prev = val
+    return total if 1 <= total <= 39 else None
+
+
+def clean_markdown_for_speech(text: str) -> str:
+    """Strip LLM preambles, Markdown headings/bullets/bold markers for clean Vietnamese TTS."""
+    if not text:
+        return ""
+    raw = str(text).replace("\r\n", "\n").replace("\r", "\n").strip()
+    raw = _MD_PREAMBLE_RE.sub("", raw)
+    raw = _MD_INLINE_LABEL_RE.sub("", raw)
+
+    cleaned_lines = []
+    for line in raw.split("\n"):
+        s = line.strip()
+        if not s:
+            continue
+        if _MD_SECTION_HEADING_RE.match(s):
+            continue
+        # Remove leading markdown heading hashes & bullet prefixes
+        s = re.sub(r"^#{1,6}\s+", "", s)
+        s = _MD_BULLET_RE.sub("", s)
+        # Remove bold/italic/code markdown wrappers
+        s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+        s = re.sub(r"__(.+?)__", r"\1", s)
+        s = re.sub(r"(?<!\w)\*([^*\n]+?)\*(?!\w)", r"\1", s)
+        s = s.replace("`", "").replace("**", "").strip()
+        if not s:
+            continue
+        if s[-1] not in ".!?:;":
+            s = f"{s}."
+        cleaned_lines.append(s)
+
+    joined = " ".join(cleaned_lines)
+    # Clean stray repeated punctuation like ":." or ".."
+    joined = re.sub(r"([:;])\.", r"\1", joined)
+    joined = re.sub(r"\.{2,}", ".", joined)
+    return _MULTI_SPACE_RE.sub(" ", joined).strip()
+
+
+def _truncate_words(text: str, max_words: int, prefer_sentence_boundary: bool = True) -> str:
+    """Trim text cleanly at a sentence boundary (when possible) or word boundary within max_words."""
     cleaned = _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
     if max_words <= 0 or not cleaned:
         return cleaned
     words = cleaned.split()
     if len(words) <= max_words:
         return cleaned
+
+    if prefer_sentence_boundary:
+        min_keep = max(8, int(max_words * 0.55))
+        for idx in range(max_words - 1, min_keep - 1, -1):
+            if words[idx].endswith((".", "!", "?")):
+                return " ".join(words[: idx + 1]).strip()
+
     return " ".join(words[:max_words]).rstrip(",;:")
 
 
@@ -281,6 +371,21 @@ _VI_UNIT_PATTERNS = (
     (re.compile(r"\bMFG\b", re.IGNORECASE), "ngày sản xuất"),
     (re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b"), r"ngày \1 tháng \2 năm \3"),
     (re.compile(r"\b(\d{1,2})/(\d{4})\b"), r"tháng \1 năm \2"),
+    # Vietnamese History & Geography textbook abbreviations & units
+    (re.compile(r"\b(\d+)\s*TCN\b", re.IGNORECASE), r"\1 trước Công nguyên"),
+    (re.compile(r"\bTCN\b"), "trước Công nguyên"),
+    (re.compile(r"\b(\d+)\s*SCN\b", re.IGNORECASE), r"\1 sau Công nguyên"),
+    (re.compile(r"\bSCN\b"), "sau Công nguyên"),
+    (re.compile(r"\bSGK\b"), "sách giáo khoa"),
+    (re.compile(r"\bLSVN\b"), "Lịch sử Việt Nam"),
+    (re.compile(r"\b(\d{3,4})\s*[-–—]\s*(\d{3,4})\b"), r"\1 đến \2"),
+    (re.compile(r"\b(1[0-2]|0?[1-9])\s*[–—-]\s*(1\d{3}|20\d{2})\b"), r"tháng \1 năm \2"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:km²|km2)\b", re.IGNORECASE), r"\1 ki-lô-mét vuông"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m²|m2)\b", re.IGNORECASE), r"\1 mét vuông"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*km\b", re.IGNORECASE), r"\1 ki-lô-mét"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*cm\b", re.IGNORECASE), r"\1 xen-ti-mét"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*mm\b", re.IGNORECASE), r"\1 mi-li-mét"),
+    (re.compile(r"(\d+(?:[.,]\d+)?)\s*°\s*C\b", re.IGNORECASE), r"\1 độ xê"),
     # Dosage & packaging units
     (re.compile(r"(\d+(?:[.,]\d+)?)\s*mcg\b", re.IGNORECASE), r"\1 mi-crô-gam"),
     (re.compile(r"(\d+(?:[.,]\d+)?)\s*mg\b", re.IGNORECASE), r"\1 mi-li-gam"),
@@ -302,12 +407,32 @@ _EN_UNIT_PATTERNS = (
 )
 
 
+def _replace_vi_roman_numerals(text: str) -> str:
+    def _sub(match: re.Match[str]) -> str:
+        raw_prefix = match.group(1)
+        prefix = "thế kỉ" if raw_prefix.lower().rstrip(".") == "tk" else raw_prefix
+        first = _roman_to_int(match.group(2))
+        second_raw = match.group(3)
+        if first is None:
+            return match.group(0)
+        if second_raw:
+            second = _roman_to_int(second_raw)
+            if second is not None:
+                return f"{prefix} {first} đến {second}"
+        return f"{prefix} {first}"
+
+    return _ROMAN_CONTEXT_RE.sub(_sub, text)
+
+
 def normalize_text_for_speech(text: str, lang: str = "vi") -> str:
-    """Expand common medicine label units, abbreviations, and dates for natural TTS."""
-    normalized = _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
+    """Expand medicine labels, Vietnamese historical/geographical terms, Roman numerals, and dates."""
+    normalized = clean_markdown_for_speech(text) if ("**" in (text or "") or "\n" in (text or "")) else _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
     if not normalized:
         return ""
-    patterns = _VI_UNIT_PATTERNS if lang.lower().startswith("vi") else _EN_UNIT_PATTERNS
+    is_vi = lang.lower().startswith("vi")
+    if is_vi:
+        normalized = _replace_vi_roman_numerals(normalized)
+    patterns = _VI_UNIT_PATTERNS if is_vi else _EN_UNIT_PATTERNS
     for regex, replacement in patterns:
         normalized = regex.sub(replacement, normalized)
     return _MULTI_SPACE_RE.sub(" ", normalized).strip()
@@ -323,20 +448,29 @@ def format_narration(
     overlap_threshold: float = 0.75,
     auto_translate_en_to_vi: bool = False,
     translator_fn: Optional[Callable[[str], str]] = None,
+    detail_mode: Optional[str] = None,
 ) -> str:
     """Merge caption, OCR text, and spatial safety hint into a concise spoken prompt."""
     is_vi = lang.lower().startswith("vi")
     parts = []
 
+    if detail_mode:
+        mode_key = detail_mode.lower().strip()
+        if mode_key in _DETAIL_MODE_BUDGETS:
+            max_caption_words, max_total_words = _DETAIL_MODE_BUDGETS[mode_key]
+
     raw_caption = (caption_out.caption or "").strip() if caption_out else ""
     is_uncertain = bool(caption_out.is_uncertain) if caption_out else False
+
+    if raw_caption:
+        raw_caption = clean_markdown_for_speech(raw_caption)
 
     if raw_caption and is_vi and auto_translate_en_to_vi and looks_like_english(raw_caption):
         tx = translator_fn or translate_en_to_vi
         raw_caption = (tx(raw_caption) or raw_caption).strip()
 
     if raw_caption:
-        raw_caption = _truncate_words(raw_caption, max_caption_words)
+        raw_caption = _truncate_words(raw_caption, max_caption_words, prefer_sentence_boundary=True)
 
     raw_ocr = (ocr_out.ocr_text or "").strip() if ocr_out else ""
     raw_spatial = (ocr_out.spatial_hint or "").strip() if ocr_out else ""
@@ -443,12 +577,14 @@ class TTSPlugin:
         auto_translate_en_to_vi: bool = True,
         translation_mode: str = "auto",
         translator_fn: Optional[Callable[[str], str]] = None,
+        detail_mode: Optional[str] = None,
     ) -> None:
         self.vi_voice = vi_voice
         self.en_voice = en_voice
         self.max_ocr_chars = int(max_ocr_chars)
         self.max_caption_words = int(max_caption_words)
         self.max_total_words = int(max_total_words)
+        self.detail_mode = detail_mode
         self.synthesize_audio = bool(synthesize_audio)
         self.cache_size = max(0, int(cache_size))
         self.auto_translate_en_to_vi = bool(auto_translate_en_to_vi)
@@ -548,6 +684,7 @@ class TTSPlugin:
         ocr_out: Optional[OCRSafetyOutput] = None,
         lang: str = "vi",
         speech_rate: float = 1.0,
+        detail_mode: Optional[str] = None,
     ) -> SpeechOutput:
         """Async version ideal for FastAPI endpoints."""
         start = time.perf_counter()
@@ -560,6 +697,7 @@ class TTSPlugin:
             max_total_words=self.max_total_words,
             auto_translate_en_to_vi=self.auto_translate_en_to_vi,
             translator_fn=self.translator_fn,
+            detail_mode=detail_mode if detail_mode is not None else self.detail_mode,
         )
         audio_b64 = await self._synthesize_with_cache(spoken_text, lang=lang, speech_rate=speech_rate)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
@@ -575,6 +713,7 @@ class TTSPlugin:
         ocr_out: Optional[OCRSafetyOutput] = None,
         lang: str = "vi",
         speech_rate: float = 1.0,
+        detail_mode: Optional[str] = None,
     ) -> SpeechOutput:
         """Sync entry point matching TEAM_ROLES.md plugin signature."""
         return _run_coro_safely(
@@ -583,6 +722,7 @@ class TTSPlugin:
                 ocr_out=ocr_out,
                 lang=lang,
                 speech_rate=speech_rate,
+                detail_mode=detail_mode,
             )
         )
 

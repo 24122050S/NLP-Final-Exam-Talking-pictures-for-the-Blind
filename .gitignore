@@ -17,6 +17,8 @@ env/
 
 # Raw datasets & large archives (too large for Git)
 data/raw/
+Dataset/
+Dataset-*/
 *.zip
 *.tar.gz
 

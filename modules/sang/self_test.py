@@ -116,6 +116,25 @@ def run_formatter_unit_tests() -> List[Tuple[str, bool, str]]:
     )
     checks.append(("TTS normalizes units and expiry dates", ok_5, norm_label))
 
+    # 6. Vietnamese History Markdown caption cleanup & Roman numeral / TCN normalization
+    raw_hist = (
+        "Dưới đây là mô tả chi tiết hình ảnh:\n\n**1. Tổng quan:**\n"
+        "* Lược đồ nước Đại Việt thế kỉ XI - XIII (1009 - 1225), mốc 7 – 1776 và giữa TK XIX theo SGK."
+    )
+    cap_hist = CaptionOutput(raw_hist, 0.93, False, 110.0)
+    spoken_hist = format_narration(cap_hist, lang="vi", detail_mode="medium")
+    norm_hist = normalize_text_for_speech(spoken_hist, lang="vi")
+    ok_6 = (
+        "**" not in spoken_hist
+        and "Dưới đây là" not in spoken_hist
+        and "thế kỉ 11 đến 13" in norm_hist
+        and "1009 đến 1225" in norm_hist
+        and "tháng 7 năm 1776" in norm_hist
+        and "thế kỉ 19" in norm_hist
+        and "sách giáo khoa" in norm_hist
+    )
+    checks.append(("TTS cleans History Markdown & normalizes eras/Roman numerals", ok_6, norm_hist))
+
     return checks
 
 
