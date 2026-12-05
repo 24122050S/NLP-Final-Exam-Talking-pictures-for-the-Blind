@@ -1,12 +1,18 @@
-# Dependencies for Sang's Track C (OCR + Spatial Safety + Edge-TTS)
+# Dependencies for Sang's Track C (OCR + Spatial Safety + Edge-TTS + Offline EN->VI MT)
 # Compatible with Google Colab Python 3.13 + preinstalled PyTorch CUDA
 rapidocr>=2.0.0
 onnxruntime-gpu>=1.20.0; sys_platform == "linux"
 onnxruntime>=1.20.0; sys_platform != "linux"
 easyocr>=1.7.1
+einops>=0.7.0
+gdown>=5.0.0
 ultralytics>=8.3.0
 edge-tts>=6.1.12
 deep-translator>=1.11.4
+transformers>=4.40.0
+sentencepiece>=0.2.0
 Pillow>=10.0.0
 numpy>=1.24.0
 opencv-python-headless>=4.8.0
+# Note for Python 3.12/3.13 (Google Colab): install VietOCR with --no-deps to preserve modern Pillow/NumPy:
+#   pip install --no-deps vietocr

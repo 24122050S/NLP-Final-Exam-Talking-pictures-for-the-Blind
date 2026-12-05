@@ -140,8 +140,9 @@ def run_offline_week6_checks() -> List[Tuple[str, bool, str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Week-6 mock integration & 50-image stress test")
-    parser.add_argument("--backend", type=str, default="rapidocr", choices=["rapidocr", "easyocr"])
+    parser.add_argument("--backend", type=str, default="rapidocr_vietocr", choices=["rapidocr_vietocr", "rapidocr", "easyocr"])
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda", "auto"])
+    parser.add_argument("--translation-mode", type=str, default="auto", choices=["auto", "online", "offline"])
     parser.add_argument("--num-runs", type=int, default=50, help="Consecutive stress-test iterations")
     parser.add_argument("--offline-only", action="store_true", help="Run only offline unit checks")
     parser.add_argument("--skip-tts-network", action="store_true", help="Disable Edge-TTS network calls")
@@ -168,6 +169,7 @@ def main() -> int:
         synthesize_audio=not args.skip_tts_network,
         cache_size=128,
         auto_translate_en_to_vi=True,
+        translation_mode=args.translation_mode,
     )
 
     # Test OCR on EXIF-rotated mobile JPEG
@@ -206,15 +208,20 @@ def main() -> int:
         )
     )
 
-    # Live EN->VI caption test (uses deep-translator if installed & online)
+    # Live EN->VI caption test (uses MyMemory / Google / offline opus-mt-en-vi)
     en_cap = CaptionOutput("A white medicine bottle on a wooden table", 0.90, False, 120.0)
     en_speech = tts_plugin.format_and_speak(en_cap, rot_out, lang="vi", speech_rate=1.1)
-    en_ok = isinstance(en_speech, SpeechOutput) and len(en_speech.spoken_text.split()) <= 38
+    translated_to_vi = not looks_like_english(en_speech.spoken_text.split(".")[0])
+    en_ok = (
+        isinstance(en_speech, SpeechOutput)
+        and len(en_speech.spoken_text.split()) <= 38
+        and translated_to_vi
+    )
     results.append(
         (
-            "Full pipeline formats English CaptionOutput -> Vietnamese SpeechOutput",
+            "Full pipeline translates English CaptionOutput -> Vietnamese SpeechOutput",
             en_ok,
-            f"words={len(en_speech.spoken_text.split())} | spoken='{en_speech.spoken_text}'",
+            f"mode={args.translation_mode}, words={len(en_speech.spoken_text.split())} | spoken='{en_speech.spoken_text}'",
         )
     )
 

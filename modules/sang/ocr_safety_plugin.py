@@ -266,6 +266,85 @@ def _region_label(cx_norm: float, lang: str) -> str:
     return "ở giữa" if is_vi else "in the center"
 
 
+def _crop_polygon_for_vietocr(
+    image_rgb: np.ndarray,
+    bbox: Sequence[Sequence[float]],
+    pad_x: Optional[int] = None,
+    pad_y: Optional[int] = None,
+) -> Optional[Image.Image]:
+    """Perspective-rectify a 4-point OCR polygon with height-proportional padding for Vietnamese diacritics."""
+    h, w = image_rgb.shape[:2]
+    pts = np.array(bbox, dtype=np.float32)
+    ys_all = [float(p[1]) for p in bbox]
+    box_h = max(8.0, max(ys_all) - min(ys_all))
+    px = int(pad_x) if pad_x is not None else max(3, min(10, int(round(0.08 * box_h))))
+    py = int(pad_y) if pad_y is not None else max(3, min(12, int(round(0.12 * box_h))))
+    if pts.shape != (4, 2):
+        xs = [float(p[0]) for p in bbox]
+        ys = ys_all
+        x1, y1 = max(0, int(min(xs)) - px), max(0, int(min(ys)) - py)
+        x2, y2 = min(w, int(max(xs)) + px), min(h, int(max(ys)) + py)
+        if x2 <= x1 or y2 <= y1:
+            return None
+        return Image.fromarray(image_rgb[y1:y2, x1:x2])
+
+    try:
+        import cv2
+
+        # Order points: top-left, top-right, bottom-right, bottom-left
+        s = pts.sum(axis=1)
+        diff = np.diff(pts, axis=1).reshape(-1)
+        ordered = np.array(
+            [
+                pts[np.argmin(s)],
+                pts[np.argmin(diff)],
+                pts[np.argmax(s)],
+                pts[np.argmax(diff)],
+            ],
+            dtype=np.float32,
+        )
+        # Expand polygon outward slightly so Vietnamese tone marks above/below letters aren't clipped
+        center = ordered.mean(axis=0)
+        expanded = ordered.copy()
+        for idx in range(4):
+            vec = ordered[idx] - center
+            expanded[idx, 0] = np.clip(ordered[idx, 0] + (px if vec[0] >= 0 else -px), 0, w - 1)
+            expanded[idx, 1] = np.clip(ordered[idx, 1] + (py if vec[1] >= 0 else -py), 0, h - 1)
+
+        width_top = float(np.linalg.norm(expanded[1] - expanded[0]))
+        width_bot = float(np.linalg.norm(expanded[2] - expanded[3]))
+        height_left = float(np.linalg.norm(expanded[3] - expanded[0]))
+        height_right = float(np.linalg.norm(expanded[2] - expanded[1]))
+
+        out_w = max(8, int(round(max(width_top, width_bot))))
+        out_h = max(8, int(round(max(height_left, height_right))))
+        dst = np.array(
+            [
+                [0, 0],
+                [out_w - 1, 0],
+                [out_w - 1, out_h - 1],
+                [0, out_h - 1],
+            ],
+            dtype=np.float32,
+        )
+        matrix = cv2.getPerspectiveTransform(expanded, dst)
+        warped = cv2.warpPerspective(
+            image_rgb,
+            matrix,
+            (out_w, out_h),
+            borderMode=cv2.BORDER_REPLICATE,
+        )
+        return Image.fromarray(warped)
+    except Exception:
+        xs = [float(p[0]) for p in bbox]
+        ys = ys_all
+        x1, y1 = max(0, int(min(xs)) - px), max(0, int(min(ys)) - py)
+        x2, y2 = min(w, int(max(xs)) + px), min(h, int(max(ys)) + py)
+        if x2 <= x1 or y2 <= y1:
+            return None
+        return Image.fromarray(image_rgb[y1:y2, x1:x2])
+
+
 def build_spatial_hint(
     detections: Sequence[Dict[str, Any]],
     image_width: int,
@@ -282,6 +361,7 @@ def build_spatial_hint(
     for det in detections:
         x1, y1, x2, y2 = det["xyxy"]
         area_ratio = max(0.0, (x2 - x1) * (y2 - y1)) / img_area
+        height_ratio = max(0.0, (y2 - y1)) / float(image_height)
         cx_norm = ((x1 + x2) / 2.0) / float(image_width)
         label_en = str(det["label"]).lower().strip()
         is_hazard = label_en in HAZARD_CLASSES
@@ -295,6 +375,7 @@ def build_spatial_hint(
                     "label_en": label_en,
                     "is_hazard": is_hazard,
                     "area_ratio": area_ratio,
+                    "height_ratio": height_ratio,
                     "cx_norm": cx_norm,
                 },
             )
@@ -305,7 +386,7 @@ def build_spatial_hint(
 
     obj_name = _localize_label(top["label_en"], lang)
     region = _region_label(top["cx_norm"], lang)
-    is_close = top["area_ratio"] >= 0.25
+    is_close = (top["area_ratio"] >= 0.25) or (top["height_ratio"] >= 0.55)
     is_vi = lang.lower().startswith("vi")
 
     if top["is_hazard"] and is_close:
@@ -333,13 +414,15 @@ class OCRSafetyPlugin:
 
     def __init__(
         self,
-        ocr_backend: str = "rapidocr",
+        ocr_backend: str = "rapidocr_vietocr",
         lang: str = "vi",
         min_ocr_confidence: float = 0.30,
-        min_det_confidence: float = 0.4,
+        min_det_confidence: float = 0.30,
+        min_hazard_confidence: Optional[float] = 0.25,
         enable_spatial: bool = True,
         enable_preprocess: bool = True,
         easyocr_tuned: bool = True,
+        vietocr_model_name: str = "vgg_seq2seq",
         yolo_model_name: str = "yolov8n.pt",
         device: str = "auto",
         max_image_side: int = 1280,
@@ -348,16 +431,60 @@ class OCRSafetyPlugin:
         self.default_lang = lang.lower().strip()
         self.min_ocr_confidence = float(min_ocr_confidence)
         self.min_det_confidence = float(min_det_confidence)
+        self.min_hazard_confidence = (
+            float(min_hazard_confidence)
+            if min_hazard_confidence is not None
+            else float(min_det_confidence)
+        )
         self.enable_spatial = bool(enable_spatial)
         self.enable_preprocess = bool(enable_preprocess)
         self.easyocr_tuned = bool(easyocr_tuned)
+        self.vietocr_model_name = vietocr_model_name
         self.yolo_model_name = yolo_model_name
         self.device = _detect_device(device)
         self.max_image_side = int(max_image_side)
 
         self._ocr_readers: Dict[str, Any] = {}
+        self._vietocr_predictor: Any = None
+        self._vietocr_failed: bool = False
         self._yolo_model: Any = None
         self._yolo_failed: bool = False
+
+    def _get_vietocr_predictor(self) -> Any:
+        """Lazy-load VietOCR Vietnamese diacritics recognizer with Pillow>=10 & cuDNN-safe CPU fallback."""
+        if self._vietocr_failed:
+            return None
+        if self._vietocr_predictor is not None:
+            return self._vietocr_predictor
+
+        # Compatibility shim for Pillow >= 10 where Image.ANTIALIAS was removed
+        if not hasattr(Image, "ANTIALIAS"):
+            Image.ANTIALIAS = Image.Resampling.LANCZOS  # type: ignore[attr-defined]
+
+        devices_to_try = ["cuda:0", "cpu"] if self.device == "cuda" else ["cpu"]
+        last_exc: Optional[Exception] = None
+        for dev in devices_to_try:
+            try:
+                from vietocr.tool.config import Cfg
+                from vietocr.tool.predictor import Predictor
+
+                cfg = Cfg.load_config_from_name(self.vietocr_model_name)
+                cfg["cnn"]["pretrained"] = False
+                cfg["device"] = dev
+                cfg["predictor"]["beamsearch"] = False
+                predictor = Predictor(cfg)
+                # Probe a tiny crop to catch cuDNN runtime mismatches early and fall back cleanly to CPU
+                _ = predictor.predict(Image.new("RGB", (64, 32), (255, 255, 255)))
+                self._vietocr_predictor = predictor
+                logger.info("VietOCR (%s) loaded on %s", self.vietocr_model_name, dev)
+                return self._vietocr_predictor
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("VietOCR init on %s failed (%s); trying fallback...", dev, exc)
+
+        logger.warning("VietOCR unavailable; falling back to RapidOCR text: %s", last_exc)
+        self._vietocr_failed = True
+        return None
 
     def _get_ocr_reader(self, lang: str) -> Any:
         lang_key = "vi" if lang.lower().startswith("vi") else "en"
@@ -373,7 +500,7 @@ class OCRSafetyPlugin:
             self._ocr_readers[lang_key] = reader
             return reader
 
-        if self.ocr_backend == "rapidocr":
+        if self.ocr_backend in ("rapidocr", "rapidocr_vietocr"):
             try:
                 from rapidocr import EngineType, RapidOCR
 
@@ -497,21 +624,92 @@ class OCRSafetyPlugin:
             for bbox, text, conf in results:
                 if float(conf) >= self.min_ocr_confidence:
                     raw_boxes.append((bbox, str(text), float(conf)))
-        elif self.ocr_backend == "rapidocr":
-            # RapidOCR accepts BGR or RGB numpy arrays (OpenCV BGR is standard)
+        elif self.ocr_backend in ("rapidocr", "rapidocr_vietocr"):
+            # RapidOCR accepts OpenCV BGR numpy arrays
             image_bgr = ocr_input[:, :, ::-1]
-            res = reader(image_bgr)
-            if hasattr(res, "txts") and res.txts is not None and res.boxes is not None:
+            want_vietocr = self.ocr_backend == "rapidocr_vietocr" and lang.lower().startswith("vi")
+            viet_pred = self._get_vietocr_predictor() if want_vietocr else None
+
+            # When VietOCR is active, skip RapidOCR's redundant recognition pass (det-only saves ~150ms)
+            used_det_only = False
+            if viet_pred is not None:
+                try:
+                    res = reader(image_bgr, use_det=True, use_cls=False, use_rec=False)
+                    used_det_only = True
+                except TypeError:
+                    res = reader(image_bgr)
+            else:
+                res = reader(image_bgr)
+
+            detected_items: List[Tuple[Sequence[Sequence[float]], str, float]] = []
+            if used_det_only and hasattr(res, "boxes") and res.boxes is not None:
+                for bbox in res.boxes:
+                    bbox_list = bbox.tolist() if hasattr(bbox, "tolist") else bbox
+                    detected_items.append((bbox_list, "", 0.0))
+            elif hasattr(res, "txts") and res.txts is not None and res.boxes is not None:
                 scores = res.scores if res.scores is not None else [1.0] * len(res.txts)
                 for bbox, text, conf in zip(res.boxes, res.txts, scores):
-                    if float(conf) >= self.min_ocr_confidence:
-                        bbox_list = bbox.tolist() if hasattr(bbox, "tolist") else bbox
-                        raw_boxes.append((bbox_list, str(text), float(conf)))
+                    bbox_list = bbox.tolist() if hasattr(bbox, "tolist") else bbox
+                    detected_items.append((bbox_list, str(text), float(conf)))
             elif isinstance(res, tuple) and res and res[0]:
                 for item in res[0]:
-                    bbox, text, conf = item[0], item[1], float(item[2])
-                    if conf >= self.min_ocr_confidence:
-                        raw_boxes.append((bbox, str(text), conf))
+                    if len(item) >= 3:
+                        detected_items.append((item[0], str(item[1]), float(item[2])))
+                    elif len(item) >= 1:
+                        detected_items.append((item[0], "", 0.0))
+
+            if viet_pred is not None and detected_items:
+                valid_indices: List[int] = []
+                crops: List[Image.Image] = []
+                for idx, (bbox_list, _, _) in enumerate(detected_items):
+                    crop = _crop_polygon_for_vietocr(ocr_input, bbox_list)
+                    if crop is not None:
+                        valid_indices.append(idx)
+                        crops.append(crop)
+
+                viet_results: Dict[int, Tuple[str, float]] = {}
+                if crops:
+                    batch_ok = False
+                    if hasattr(viet_pred, "predict_batch") and len(crops) > 1:
+                        try:
+                            out = viet_pred.predict_batch(crops, return_prob=True)
+                            if isinstance(out, tuple) and len(out) == 2:
+                                v_texts, v_probs = out
+                            else:
+                                v_texts, v_probs = out, [0.9] * len(out)
+                            if len(v_texts) == len(valid_indices):
+                                for idx, vt, vp in zip(valid_indices, v_texts, v_probs):
+                                    viet_results[idx] = (
+                                        str(vt or "").strip(),
+                                        float(vp) if vp is not None else 0.9,
+                                    )
+                                batch_ok = True
+                        except Exception as exc:
+                            logger.debug("VietOCR predict_batch failed, falling back to per-crop: %s", exc)
+
+                    if not batch_ok:
+                        for idx, crop in zip(valid_indices, crops):
+                            try:
+                                vt, vp = viet_pred.predict(crop, return_prob=True)
+                                viet_results[idx] = (
+                                    str(vt or "").strip(),
+                                    float(vp) if vp is not None else 0.9,
+                                )
+                            except Exception as exc:
+                                logger.debug("VietOCR crop failed, keeping RapidOCR text: %s", exc)
+
+                for idx, (bbox_list, rapid_text, rapid_conf) in enumerate(detected_items):
+                    final_text, final_conf = rapid_text, rapid_conf
+                    if idx in viet_results:
+                        v_text, v_prob_f = viet_results[idx]
+                        if v_text and v_prob_f >= self.min_ocr_confidence:
+                            final_text, final_conf = v_text, v_prob_f
+                    if final_text and final_conf >= self.min_ocr_confidence:
+                        raw_boxes.append((bbox_list, final_text, final_conf))
+            else:
+                for bbox_list, rapid_text, rapid_conf in detected_items:
+                    if rapid_text and rapid_conf >= self.min_ocr_confidence:
+                        raw_boxes.append((bbox_list, rapid_text, rapid_conf))
         elif self.ocr_backend == "paddleocr":
             # PaddleOCR expects BGR numpy image
             image_bgr = ocr_input[:, :, ::-1]
@@ -537,9 +735,12 @@ class OCRSafetyPlugin:
         if model is None:
             return ""
         try:
+            # Dual-threshold inference: run YOLO at the lower threshold, then filter
+            # hazard classes with min_hazard_confidence and normal objects with min_det_confidence.
+            query_conf = min(self.min_det_confidence, self.min_hazard_confidence)
             preds = model.predict(
                 source=image_rgb,
-                conf=self.min_det_confidence,
+                conf=query_conf,
                 device=self.device,
                 verbose=False,
             )
@@ -556,13 +757,23 @@ class OCRSafetyPlugin:
             conf_list = res.boxes.conf.cpu().tolist()
 
             for xyxy, cls_idx, conf in zip(xyxy_list, cls_list, conf_list):
+                label = str(names.get(int(cls_idx), str(int(cls_idx))))
+                threshold = (
+                    self.min_hazard_confidence
+                    if label.lower().strip() in HAZARD_CLASSES
+                    else self.min_det_confidence
+                )
+                if float(conf) < threshold:
+                    continue
                 detections.append(
                     {
                         "xyxy": xyxy,
-                        "label": names.get(int(cls_idx), str(int(cls_idx))),
+                        "label": label,
                         "conf": float(conf),
                     }
                 )
+            if not detections:
+                return ""
             h, w = image_rgb.shape[:2]
             return build_spatial_hint(detections, image_width=w, image_height=h, lang=lang)
         except Exception as exc:

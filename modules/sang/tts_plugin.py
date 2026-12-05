@@ -72,8 +72,104 @@ def looks_like_english(text: str) -> bool:
     return en_hits >= 2 or (len(words) >= 3 and en_hits / float(len(words)) >= 0.25)
 
 
-def translate_en_to_vi(text: str) -> str:
-    """Lightweight zero-VRAM EN->VI translation via deep-translator with LRU cache & safe fallback."""
+_OFFLINE_MT_SINGLETON: Any = None
+_OFFLINE_MT_FAILED: bool = False
+
+
+class OfflineEnViTranslator:
+    """Offline neural EN->VI translator backed by Helsinki-NLP/opus-mt-en-vi (~290MB)."""
+
+    def __init__(
+        self,
+        model_name: str = "Helsinki-NLP/opus-mt-en-vi",
+        device: str = "auto",
+    ) -> None:
+        self.model_name = model_name
+        if device == "auto":
+            try:
+                import torch
+
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            except Exception:
+                self.device = "cpu"
+        else:
+            self.device = device
+        self._tokenizer: Any = None
+        self._model: Any = None
+
+    def _load(self) -> None:
+        if self._model is not None:
+            return
+        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        self._model = AutoModelForSeq2SeqLM.from_pretrained(self.model_name)
+        if self.device == "cuda":
+            self._model = self._model.to("cuda")
+        self._model.eval()
+
+    def translate(self, text: str) -> str:
+        self._load()
+        import torch
+
+        src = _ensure_period(text)
+        inputs = self._tokenizer(src, return_tensors="pt", truncation=True, max_length=128)
+        if self.device == "cuda":
+            inputs = {k: v.to("cuda") for k, v in inputs.items()}
+        with torch.no_grad():
+            outputs = self._model.generate(
+                **inputs,
+                max_new_tokens=96,
+                num_beams=4,
+                no_repeat_ngram_size=3,
+                repetition_penalty=1.25,
+                early_stopping=True,
+            )
+        decoded = self._tokenizer.decode(outputs[0], skip_special_tokens=True)
+        # Strip subtitle music-note artifacts occasionally emitted by OpenSubtitles-trained MarianMT
+        decoded = re.sub(r"[♪♫]+", " ", decoded)
+        return _MULTI_SPACE_RE.sub(" ", decoded).strip()
+
+
+def _translate_offline_mt(text: str) -> Optional[str]:
+    global _OFFLINE_MT_SINGLETON, _OFFLINE_MT_FAILED
+    if _OFFLINE_MT_FAILED:
+        return None
+    try:
+        if _OFFLINE_MT_SINGLETON is None:
+            _OFFLINE_MT_SINGLETON = OfflineEnViTranslator()
+        translated = _OFFLINE_MT_SINGLETON.translate(text)
+        return translated if translated else None
+    except Exception as exc:
+        logger.warning("Offline opus-mt-en-vi translator unavailable: %s", exc)
+        _OFFLINE_MT_FAILED = True
+        return None
+
+
+def _translate_online_fallback(text: str) -> Optional[str]:
+    """Try MyMemoryTranslator first (less rate-limited on Colab), then GoogleTranslator."""
+    try:
+        from deep_translator import MyMemoryTranslator
+
+        res = MyMemoryTranslator(source="en-US", target="vi-VN").translate(text)
+        if res and res.strip() and "MYMEMORY WARNING" not in res.upper():
+            return res.strip()
+    except Exception as exc:
+        logger.debug("MyMemoryTranslator failed: %s", exc)
+
+    try:
+        from deep_translator import GoogleTranslator
+
+        res = GoogleTranslator(source="en", target="vi").translate(text)
+        if res and res.strip():
+            return res.strip()
+    except Exception as exc:
+        logger.debug("GoogleTranslator failed: %s", exc)
+    return None
+
+
+def translate_en_to_vi(text: str, mode: str = "auto") -> str:
+    """Multi-tier EN->VI translator with LRU cache (offline opus-mt-en-vi + online fallback)."""
     cleaned = _MULTI_SPACE_RE.sub(" ", (text or "")).strip()
     if not cleaned:
         return ""
@@ -81,18 +177,30 @@ def translate_en_to_vi(text: str) -> str:
         _TRANSLATION_CACHE.move_to_end(cleaned)
         return _TRANSLATION_CACHE[cleaned]
 
-    try:
-        from deep_translator import GoogleTranslator
+    translated: Optional[str] = None
+    m = mode.lower().strip()
+    if m == "offline":
+        translated = _translate_offline_mt(cleaned)
+    elif m == "online":
+        translated = _translate_online_fallback(cleaned)
+    else:
+        # "auto": reuse loaded offline model first (fast & zero rate-limit);
+        # otherwise try online (0 VRAM), and automatically fall back to offline neural MT.
+        if _OFFLINE_MT_SINGLETON is not None and not _OFFLINE_MT_FAILED:
+            translated = _translate_offline_mt(cleaned)
+        if not translated:
+            translated = _translate_online_fallback(cleaned)
+        if not translated:
+            translated = _translate_offline_mt(cleaned)
 
-        translated = GoogleTranslator(source="en", target="vi").translate(cleaned)
-        if translated and translated.strip():
-            result = _MULTI_SPACE_RE.sub(" ", translated).strip()
-            _TRANSLATION_CACHE[cleaned] = result
-            if len(_TRANSLATION_CACHE) > _TRANSLATION_CACHE_MAX:
-                _TRANSLATION_CACHE.popitem(last=False)
-            return result
-    except Exception as exc:
-        logger.warning("EN->VI translation unavailable (keeping original text): %s", exc)
+    if translated:
+        result = _MULTI_SPACE_RE.sub(" ", translated).strip()
+        _TRANSLATION_CACHE[cleaned] = result
+        if len(_TRANSLATION_CACHE) > _TRANSLATION_CACHE_MAX:
+            _TRANSLATION_CACHE.popitem(last=False)
+        return result
+
+    logger.warning("All EN->VI translation backends unavailable; keeping original text.")
     return cleaned
 
 
@@ -333,6 +441,7 @@ class TTSPlugin:
         synthesize_audio: bool = True,
         cache_size: int = 128,
         auto_translate_en_to_vi: bool = True,
+        translation_mode: str = "auto",
         translator_fn: Optional[Callable[[str], str]] = None,
     ) -> None:
         self.vi_voice = vi_voice
@@ -343,7 +452,10 @@ class TTSPlugin:
         self.synthesize_audio = bool(synthesize_audio)
         self.cache_size = max(0, int(cache_size))
         self.auto_translate_en_to_vi = bool(auto_translate_en_to_vi)
-        self.translator_fn = translator_fn
+        self.translation_mode = translation_mode
+        self.translator_fn = translator_fn or (
+            lambda s: translate_en_to_vi(s, mode=self.translation_mode)
+        )
 
         self._audio_cache: "OrderedDict[Tuple[str, str, str], str]" = OrderedDict()
         self._cache_hits = 0

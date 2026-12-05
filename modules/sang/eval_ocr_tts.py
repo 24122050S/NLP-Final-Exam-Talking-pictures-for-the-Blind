@@ -265,8 +265,15 @@ def run_ocr_ablation(
             "easyocr_tuned": True,
         },
         {
-            "exp_name": "Exp C: RapidOCR PP-OCR (conf=0.30, CLAHE)",
+            "exp_name": "Exp C: RapidOCR PP-OCRv6 (conf=0.30, CLAHE)",
             "backend": "rapidocr",
+            "min_ocr_confidence": 0.30,
+            "enable_preprocess": True,
+            "easyocr_tuned": False,
+        },
+        {
+            "exp_name": "Exp D: RapidOCR + VietOCR Hybrid (conf=0.30, CLAHE)",
+            "backend": "rapidocr_vietocr",
             "min_ocr_confidence": 0.30,
             "enable_preprocess": True,
             "easyocr_tuned": False,
@@ -394,7 +401,12 @@ def main() -> int:
     parser.add_argument("--gt-json", type=Path, default=None, help="Path to ground_truth.json")
     parser.add_argument("--manifest", type=Path, default=None, help="Path to data/manifest.jsonl")
     parser.add_argument("--img-dir", type=Path, default=None, help="Base folder for images")
-    parser.add_argument("--backend", type=str, default="easyocr", choices=["easyocr", "rapidocr", "paddleocr"])
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default="rapidocr_vietocr",
+        choices=["rapidocr_vietocr", "rapidocr", "easyocr", "paddleocr"],
+    )
     parser.add_argument("--min-conf", type=float, default=0.30, help="Minimum OCR confidence threshold")
     parser.add_argument("--no-preprocess", action="store_true", help="Disable CLAHE/sharpen/pad preprocessing")
     parser.add_argument("--no-tuned", action="store_true", help="Disable tuned EasyOCR thresholds")

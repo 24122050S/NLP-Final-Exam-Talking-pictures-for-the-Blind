@@ -156,10 +156,18 @@ def fetch_cord_receipt_samples(limit: int = 10) -> List[Dict[str, str]]:
 
 def _load_vi_font(size: int) -> ImageFont.ImageFont:
     candidates = [
+        # Windows TrueType fonts with full Vietnamese Unicode coverage
         "C:/Windows/Fonts/arialbd.ttf",
         "C:/Windows/Fonts/arial.ttf",
         "C:/Windows/Fonts/tahoma.ttf",
+        # Ubuntu / Google Colab TrueType fonts with full Vietnamese Unicode coverage
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
     ]
     for path in candidates:
         if Path(path).exists():
@@ -167,7 +175,23 @@ def _load_vi_font(size: int) -> ImageFont.ImageFont:
                 return ImageFont.truetype(path, size=size)
             except OSError:
                 continue
-    return ImageFont.load_default()
+
+    # Dynamic scan on Linux/macOS for any Sans/Arial/Liberation/DejaVu/Noto TTF font
+    for root in (Path("/usr/share/fonts"), Path("/Library/Fonts")):
+        if root.exists():
+            for ttf in sorted(root.rglob("*.ttf")):
+                name_low = ttf.name.lower()
+                if any(k in name_low for k in ("liberation", "dejavu", "noto", "freesans", "ubuntu", "roboto", "arial")):
+                    try:
+                        return ImageFont.truetype(str(ttf), size=size)
+                    except OSError:
+                        continue
+
+    # Pillow >= 10.1 supports scalable default font via size=
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def generate_vietnamese_label_samples() -> List[Dict[str, str]]:
@@ -231,7 +255,14 @@ def generate_vietnamese_label_samples() -> List[Dict[str, str]]:
 
 
 def main() -> int:
+    import sys
+
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    if "--vi-only" in sys.argv:
+        print("[VI-ONLY] Regenerating 10 Vietnamese label images with proper TrueType font...")
+        vi_rows = generate_vietnamese_label_samples()
+        print(f"          -> Regenerated {len(vi_rows)} images in {IMAGES_DIR}")
+        return 0
 
     print("[1/3] Fetching 10 real scene-text images (lmms-lab-encoder/textvqa)...")
     textvqa_rows = fetch_textvqa_samples(limit=10)

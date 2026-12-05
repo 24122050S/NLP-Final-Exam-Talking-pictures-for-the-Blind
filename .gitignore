@@ -15,8 +15,10 @@ env/
 .env
 .env.*
 
-# Raw datasets (too large for Git)
+# Raw datasets & large archives (too large for Git)
 data/raw/
+*.zip
+*.tar.gz
 
 # OS & cloud sync temp files
 .tmp.driveupload/

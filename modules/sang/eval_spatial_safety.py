@@ -138,12 +138,16 @@ def load_gt_detections(
 def evaluate_spatial_conf(
     image_paths: Sequence[Path],
     labels_dir: Path,
-    min_det_conf: float = 0.40,
+    min_det_conf: float = 0.30,
+    min_hazard_conf: float | None = None,
+    exp_name: str | None = None,
     lang: str = "vi",
 ) -> Dict[str, Any]:
     """Benchmark YOLOv8n spatial hints against ground-truth COCO boxes at a given threshold."""
+    haz_conf = min_det_conf if min_hazard_conf is None else min_hazard_conf
     plugin = OCRSafetyPlugin(
         min_det_confidence=min_det_conf,
+        min_hazard_confidence=haz_conf,
         enable_spatial=True,
     )
     model = plugin._get_yolo_model()
@@ -241,8 +245,9 @@ def evaluate_spatial_conf(
         per_region_acc[reg] = round(confusion[reg][reg] / float(total_reg), 4) if total_reg > 0 else 0.0
 
     summary = {
-        "exp_name": f"YOLOv8n Spatial (conf={min_det_conf:.2f})",
+        "exp_name": exp_name or f"YOLOv8n Spatial (conf={min_det_conf:.2f})",
         "min_det_conf": min_det_conf,
+        "min_hazard_conf": haz_conf,
         "device": plugin.device,
         "num_samples": n,
         "region_accuracy": round(region_correct / float(n), 4) if n else 0.0,
@@ -288,15 +293,31 @@ def main() -> int:
     image_paths = sorted(images_dir.glob("*.jpg"))[: args.max_images]
     print(f"[INFO] Loaded {len(image_paths)} COCO128 images from {images_dir}")
 
-    confs = [0.25, 0.40, 0.55] if args.ablation else [args.conf]
+    if args.ablation:
+        configs = [
+            ("YOLOv8n Single-Thresh (conf=0.25)", 0.25, 0.25),
+            ("YOLOv8n Single-Thresh (conf=0.40)", 0.40, 0.40),
+            ("YOLOv8n Single-Thresh (conf=0.55)", 0.55, 0.55),
+            ("YOLOv8n Dual-Thresh (haz=0.25, norm=0.30)", 0.30, 0.25),
+        ]
+    else:
+        configs = [(f"YOLOv8n Spatial (conf={args.conf:.2f})", args.conf, args.conf)]
+
     summaries: List[Dict[str, Any]] = []
 
-    for c in confs:
-        print(f"\n--- Benchmarking YOLOv8n Spatial Safety (conf={c:.2f}) ---")
-        res = evaluate_spatial_conf(image_paths, labels_dir, min_det_conf=c, lang=args.lang)
+    for label, norm_c, haz_c in configs:
+        print(f"\n--- Benchmarking {label} ---")
+        res = evaluate_spatial_conf(
+            image_paths,
+            labels_dir,
+            min_det_conf=norm_c,
+            min_hazard_conf=haz_c,
+            exp_name=label,
+            lang=args.lang,
+        )
         summaries.append(res["summary"])
-        if abs(c - 0.40) < 1e-6 or len(confs) == 1:
-            detail_csv = args.out_dir / f"sang_spatial_details_conf{c:.2f}.csv"
+        if "Dual-Thresh" in label or len(configs) == 1:
+            detail_csv = args.out_dir / f"sang_spatial_details_norm{norm_c:.2f}_haz{haz_c:.2f}.csv"
             if res["details"]:
                 with detail_csv.open("w", encoding="utf-8-sig", newline="") as fh:
                     writer = csv.DictWriter(fh, fieldnames=list(res["details"][0].keys()))
@@ -350,7 +371,7 @@ def main() -> int:
             f"{s['latency_mean_ms']:.2f} |"
         )
 
-    ref = next((s for s in summaries if abs(s["min_det_conf"] - 0.40) < 1e-6), summaries[0])
+    ref = next((s for s in summaries if "Dual-Thresh" in s["exp_name"]), summaries[0])
     cm = ref["confusion_matrix"]
     md_lines.extend(
         [

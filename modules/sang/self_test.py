@@ -123,7 +123,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Self-test for Sang's OCR + TTS plugins")
     parser.add_argument("--image", type=Path, default=None, help="Optional real test image")
     parser.add_argument("--lang", type=str, default="vi", help="Language: vi or en")
-    parser.add_argument("--backend", type=str, default="rapidocr", choices=["rapidocr", "easyocr", "paddleocr"])
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default="rapidocr_vietocr",
+        choices=["rapidocr_vietocr", "rapidocr", "easyocr", "paddleocr"],
+    )
     parser.add_argument("--no-spatial", action="store_true", help="Skip YOLOv8n spatial check")
     parser.add_argument("--skip-tts-network", action="store_true", help="Skip Edge-TTS network call")
     parser.add_argument("--save-audio", type=Path, default=None, help="Save MP3 sample to path")
