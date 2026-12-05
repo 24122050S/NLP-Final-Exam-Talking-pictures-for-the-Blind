@@ -1,0 +1,72 @@
+{
+  "backend": "rapidocr_vietocr",
+  "device": "cuda",
+  "num_samples_per_condition": 10,
+  "conditions": [
+    {
+      "condition": "clean",
+      "label": "Clean (Original)",
+      "num_samples": 10,
+      "raw_cer": 0.0055,
+      "raw_word_acc": 0.9766,
+      "raw_latency_ms": 536.9,
+      "improved_cer": 0.0078,
+      "improved_word_acc": 0.9675,
+      "improved_latency_ms": 293.4,
+      "delta_cer": 0.0023,
+      "delta_word_acc": -0.0091
+    },
+    {
+      "condition": "low_light",
+      "label": "Low-Light (Gamma 2.6)",
+      "num_samples": 10,
+      "raw_cer": 0.0081,
+      "raw_word_acc": 0.9675,
+      "raw_latency_ms": 179.08,
+      "improved_cer": 0.0096,
+      "improved_word_acc": 0.9598,
+      "improved_latency_ms": 234.72,
+      "delta_cer": 0.0015,
+      "delta_word_acc": -0.0077
+    },
+    {
+      "condition": "motion_blur",
+      "label": "Motion Blur (7px Hand-Shake)",
+      "num_samples": 10,
+      "raw_cer": 0.0187,
+      "raw_word_acc": 0.9351,
+      "raw_latency_ms": 189.98,
+      "improved_cer": 0.0352,
+      "improved_word_acc": 0.875,
+      "improved_latency_ms": 247.28,
+      "delta_cer": 0.0165,
+      "delta_word_acc": -0.0601
+    },
+    {
+      "condition": "tilted_8deg",
+      "label": "Camera Tilt (+8°)",
+      "num_samples": 10,
+      "raw_cer": 0.0144,
+      "raw_word_acc": 0.9375,
+      "raw_latency_ms": 217.43,
+      "improved_cer": 0.0165,
+      "improved_word_acc": 0.9299,
+      "improved_latency_ms": 301.44,
+      "delta_cer": 0.0022,
+      "delta_word_acc": -0.0076
+    },
+    {
+      "condition": "hard_combined",
+      "label": "Hard Combined (Dark + Blur + -7° Tilt)",
+      "num_samples": 10,
+      "raw_cer": 0.0906,
+      "raw_word_acc": 0.8523,
+      "raw_latency_ms": 190.06,
+      "improved_cer": 0.0199,
+      "improved_word_acc": 0.9329,
+      "improved_latency_ms": 238.14,
+      "delta_cer": -0.0707,
+      "delta_word_acc": 0.0805
+    }
+  ]
+}

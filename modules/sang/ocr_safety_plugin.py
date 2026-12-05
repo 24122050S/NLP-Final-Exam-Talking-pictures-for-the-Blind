@@ -134,18 +134,134 @@ def decode_image_bytes(
         return None
 
 
+def suppress_bright_watermarks(
+    image_rgb: np.ndarray,
+    bg_median_thresh: float = 210.0,
+    wm_luma_thresh: float = 224.0,
+    max_saturation: int = 12,
+) -> np.ndarray:
+    """Suppress faint neutral-gray watermarks on bright white-background scans/textbooks before CLAHE.
+
+    Dark/low-light photos (median luma < 210) and colored text (saturation > 12) are untouched.
+    """
+    if image_rgb.ndim != 3 or image_rgb.shape[2] < 3:
+        return image_rgb
+    rgb = image_rgb[:, :, :3]
+    gray = (
+        0.299 * rgb[:, :, 0].astype(np.float32)
+        + 0.587 * rgb[:, :, 1].astype(np.float32)
+        + 0.114 * rgb[:, :, 2].astype(np.float32)
+    )
+    if float(np.median(gray)) < bg_median_thresh:
+        return image_rgb
+
+    sat = rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
+    wm_mask = (gray >= wm_luma_thresh) & (gray < 254.0) & (sat <= max_saturation)
+    if not np.any(wm_mask):
+        return image_rgb
+
+    out = image_rgb.copy()
+    out[wm_mask] = 255
+    return out
+
+
+def estimate_skew_angle(
+    image_rgb: np.ndarray,
+    max_angle: float = 12.0,
+    min_angle: float = 2.0,
+    min_gain_ratio: float = 1.25,
+) -> float:
+    """Estimate small document/label tilt angle via horizontal projection variance maximization.
+
+    Returns 0.0 on already-straight images (requires >= 25% variance gain over 0 deg).
+    """
+    try:
+        import cv2
+    except ImportError:
+        return 0.0
+
+    h, w = image_rgb.shape[:2]
+    if min(h, w) < 60:
+        return 0.0
+    scale = min(1.0, 320.0 / float(max(h, w)))
+    small = cv2.resize(
+        image_rgb,
+        (max(1, int(w * scale)), max(1, int(h * scale))),
+        interpolation=cv2.INTER_AREA,
+    )
+    gray = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY)
+    blur = cv2.GaussianBlur(gray, (3, 3), 0)
+    bw = cv2.adaptiveThreshold(
+        blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 15, 8
+    )
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 1))
+    lines = cv2.morphologyEx(bw, cv2.MORPH_CLOSE, kernel)
+
+    def _score(ang: float) -> float:
+        if ang == 0.0:
+            rot = lines
+        else:
+            sh, sw = lines.shape
+            mat = cv2.getRotationMatrix2D((sw / 2.0, sh / 2.0), ang, 1.0)
+            rot = cv2.warpAffine(lines, mat, (sw, sh), flags=cv2.INTER_NEAREST, borderValue=0)
+        return float(np.var(rot.sum(axis=1).astype(np.float64)))
+
+    base_score = _score(0.0)
+    if base_score <= 1e-6:
+        return 0.0
+
+    best_ang, best_score = 0.0, base_score
+    for ang in range(-int(max_angle), int(max_angle) + 1):
+        if abs(ang) < min_angle:
+            continue
+        sc = _score(float(ang))
+        if sc > best_score:
+            best_score = sc
+            best_ang = float(ang)
+
+    return best_ang if best_score >= min_gain_ratio * base_score else 0.0
+
+
+def deskew_for_ocr(image_rgb: np.ndarray) -> np.ndarray:
+    """Safely counter-rotate slightly tilted text labels/documents (2..12 deg)."""
+    try:
+        import cv2
+    except ImportError:
+        return image_rgb
+
+    angle = estimate_skew_angle(image_rgb)
+    if abs(angle) < 1.5:
+        return image_rgb
+    h, w = image_rgb.shape[:2]
+    mat = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), angle, 1.0)
+    return cv2.warpAffine(
+        image_rgb,
+        mat,
+        (w, h),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+
+
 def preprocess_for_ocr(
     image_rgb: np.ndarray,
     pad_px: int = 16,
     min_short_side: int = 360,
+    remove_watermarks: bool = True,
+    auto_deskew: bool = True,
 ) -> np.ndarray:
-    """Enhance contrast (CLAHE on LAB L-channel), gently sharpen, upscale small text, and pad."""
+    """Suppress bright watermarks, auto-deskew tilted labels, enhance contrast (CLAHE), sharpen, and pad."""
     try:
         import cv2
     except ImportError:
         return image_rgb
 
     img = image_rgb
+    if remove_watermarks:
+        img = suppress_bright_watermarks(img)
+    if auto_deskew:
+        img = deskew_for_ocr(img)
+
     h, w = img.shape[:2]
     short_side = min(h, w)
     if 0 < short_side < min_short_side:
@@ -197,10 +313,213 @@ def clean_ocr_fragment(text: str) -> str:
     return cleaned
 
 
+_VI_CONTINUATION_ENDINGS = frozenset(
+    {
+        "của", "và", "với", "về", "trong", "tại", "ở", "là", "cho", "đến",
+        "từ", "cùng", "sau", "trước", "những", "các", "một", "theo", "bằng",
+        "để", "nên", "mà", "nhưng", "hoặc", "hay", "bị", "được", "đang",
+        "đã", "sẽ", "không", "chỉ", "hội", "đồng", "vương", "triều",
+    }
+)
+
+
+def _count_visual_lines(items: Sequence[Dict[str, Any]]) -> int:
+    if not items:
+        return 0
+    ordered = sorted(items, key=lambda x: (x["cy"], x["min_x"]))
+    lines: List[List[Dict[str, Any]]] = []
+    for item in ordered:
+        placed = False
+        for line in lines:
+            avg_cy = sum(x["cy"] for x in line) / len(line)
+            avg_h = sum(x["height"] for x in line) / len(line)
+            if abs(item["cy"] - avg_cy) <= max(10.0, 0.55 * avg_h):
+                line.append(item)
+                placed = True
+                break
+        if not placed:
+            lines.append([item])
+    return len(lines)
+
+
+def _is_numeric_box(text: str) -> bool:
+    """Return True if a box is primarily a number, year, price, or 1-char axis tick."""
+    alnum = [ch for ch in text if ch.isalnum()]
+    if not alnum:
+        return True
+    if len(alnum) == 1:
+        return True
+    digits = sum(1 for ch in alnum if ch.isdigit())
+    return (digits / float(len(alnum))) >= 0.50
+
+
+def _is_numeric_column(items: Sequence[Dict[str, Any]]) -> bool:
+    """Detect numeric/price/chart-axis columns so XY-Cut preserves row-by-row table/chart order."""
+    if not items:
+        return True
+    alnum_chars = [ch for item in items for ch in item["text"] if ch.isalnum()]
+    if not alnum_chars:
+        return True
+    digit_ratio = sum(1 for ch in alnum_chars if ch.isdigit()) / float(len(alnum_chars))
+    if digit_ratio >= 0.55:
+        return True
+    numeric_box_ratio = sum(1 for item in items if _is_numeric_box(item["text"])) / float(len(items))
+    return numeric_box_ratio >= 0.50
+
+
+def _split_x_columns(
+    items: Sequence[Dict[str, Any]],
+    x_gap_thresh: float,
+) -> List[List[Dict[str, Any]]]:
+    x_sorted = sorted(items, key=lambda x: (x["min_x"], x["min_y"]))
+    x_cols: List[List[Dict[str, Any]]] = [[x_sorted[0]]]
+    cur_max_x = x_sorted[0]["max_x"]
+    for box in x_sorted[1:]:
+        if box["min_x"] - cur_max_x >= x_gap_thresh:
+            x_cols.append([box])
+            cur_max_x = box["max_x"]
+        else:
+            x_cols[-1].append(box)
+            if box["max_x"] > cur_max_x:
+                cur_max_x = box["max_x"]
+    return x_cols
+
+
+def _xy_cut_blocks(
+    items: List[Dict[str, Any]],
+    med_h: float,
+    depth: int = 0,
+) -> List[List[Dict[str, Any]]]:
+    """Recursive XY-Cut block segmentation: top-to-bottom bands first, then left-to-right text columns."""
+    if len(items) <= 2 or depth >= 6:
+        return [items]
+
+    # 1. Try Horizontal (Y-axis) cut first so titles / upper bands stay above lower multi-column bands
+    y_sorted = sorted(items, key=lambda x: (x["min_y"], x["min_x"]))
+    y_gap_thresh = max(10.0, 0.85 * med_h)
+    y_bands: List[List[Dict[str, Any]]] = [[y_sorted[0]]]
+    cur_max_y = y_sorted[0]["max_y"]
+    for box in y_sorted[1:]:
+        if box["min_y"] - cur_max_y >= y_gap_thresh:
+            y_bands.append([box])
+            cur_max_y = box["max_y"]
+        else:
+            y_bands[-1].append(box)
+            if box["max_y"] > cur_max_y:
+                cur_max_y = box["max_y"]
+
+    if len(y_bands) > 1:
+        blocks: List[List[Dict[str, Any]]] = []
+        for band in y_bands:
+            blocks.extend(_xy_cut_blocks(band, med_h, depth + 1))
+        return blocks
+
+    # 2. Try Vertical (X-axis) cut for multi-column cards/diagrams/timeline callouts
+    block_h = max(x["max_y"] for x in items) - min(x["min_y"] for x in items)
+    if block_h > 1.35 * med_h:
+        # Tier A: wide column gutter (>= 0.70 * med_h) — needs >= 2 non-numeric cols and >= 1 multi-line col
+        # Tier B: tight card gutter (>= 0.30 * med_h) — stricter guard: needs >= 2 multi-line non-numeric cols
+        for x_gap_thresh, min_multiline_cols in (
+            (max(12.0, 0.70 * med_h), 1),
+            (max(6.0, 0.30 * med_h), 2),
+        ):
+            x_cols = _split_x_columns(items, x_gap_thresh)
+            if len(x_cols) >= 2:
+                non_numeric_cols = [c for c in x_cols if not _is_numeric_column(c)]
+                multiline_prose_cols = [c for c in non_numeric_cols if _count_visual_lines(c) >= 2]
+                if len(non_numeric_cols) >= 2 and len(multiline_prose_cols) >= min_multiline_cols:
+                    blocks = []
+                    for col in x_cols:
+                        blocks.extend(_xy_cut_blocks(col, med_h, depth + 1))
+                    return blocks
+
+    return [items]
+
+
+def _should_merge_wrapped_lines(prev_line: Dict[str, Any], next_line: Dict[str, Any], med_h: float) -> bool:
+    """Decide whether two consecutive lines inside the same column/card form one wrapped sentence."""
+    prev_text = prev_line["text"].strip()
+    next_text = next_line["text"].strip()
+    if not prev_text or not next_text:
+        return False
+    if prev_text[-1] in ".!?:;":
+        return False
+    v_gap = next_line["min_y"] - prev_line["max_y"]
+    if v_gap > max(12.0, 0.90 * med_h):
+        return False
+
+    first_alpha = next((ch for ch in next_text if ch.isalpha()), "")
+    if first_alpha and first_alpha.islower():
+        return True
+    if prev_text.endswith((",", "-", "–", "—")):
+        return True
+    last_word = prev_text.split()[-1].strip(",;:-–—()[]\"'").lower()
+    if last_word in _VI_CONTINUATION_ENDINGS:
+        return True
+    return False
+
+
+def _order_leaf_block(
+    block: List[Dict[str, Any]],
+    med_h: float,
+    merge_wrapped: bool = True,
+) -> List[Tuple[str, float]]:
+    """Group a single atomic block into visual lines (top-to-bottom, left-to-right) and merge soft wraps."""
+    block_sorted = sorted(block, key=lambda item: (item["cy"], item["min_x"]))
+    lines: List[List[Dict[str, Any]]] = []
+    for item in block_sorted:
+        placed = False
+        for line in lines:
+            avg_cy = sum(x["cy"] for x in line) / len(line)
+            avg_h = sum(x["height"] for x in line) / len(line)
+            if abs(item["cy"] - avg_cy) <= max(10.0, 0.55 * avg_h):
+                line.append(item)
+                placed = True
+                break
+        if not placed:
+            lines.append([item])
+
+    lines.sort(key=lambda line: sum(x["cy"] for x in line) / len(line))
+    line_objs: List[Dict[str, Any]] = []
+    for line in lines:
+        line.sort(key=lambda x: x["min_x"])
+        line_objs.append(
+            {
+                "text": " ".join(x["text"] for x in line),
+                "conf": sum(x["conf"] for x in line) / len(line),
+                "count": len(line),
+                "min_y": min(x["min_y"] for x in line),
+                "max_y": max(x["max_y"] for x in line),
+            }
+        )
+
+    if not merge_wrapped or len(line_objs) <= 1:
+        return [(lo["text"], lo["conf"]) for lo in line_objs]
+
+    merged: List[Dict[str, Any]] = [line_objs[0]]
+    for nxt in line_objs[1:]:
+        prev = merged[-1]
+        if _should_merge_wrapped_lines(prev, nxt, med_h):
+            total_cnt = prev["count"] + nxt["count"]
+            prev["conf"] = (prev["conf"] * prev["count"] + nxt["conf"] * nxt["count"]) / float(total_cnt)
+            prev["count"] = total_cnt
+            prev["text"] = f"{prev['text']} {nxt['text']}"
+            prev["max_y"] = max(prev["max_y"], nxt["max_y"])
+        else:
+            merged.append(nxt)
+
+    return [(lo["text"], lo["conf"]) for lo in merged]
+
+
 def sort_ocr_boxes(
     boxes_with_text: Sequence[Tuple[Sequence[Sequence[float]], str, float]],
+    layout_aware: bool = True,
 ) -> List[Tuple[str, float]]:
-    """Group OCR boxes into visual lines (top-to-bottom) and sort left-to-right."""
+    """Order OCR boxes into natural reading order using Recursive XY-Cut + soft-wrap merging.
+
+    Handles both single-column labels/receipts and multi-column textbook diagrams/cards
+    so blind users hear each card/column coherently instead of interleaved across columns.
+    """
     parsed: List[Dict[str, Any]] = []
     for bbox, text, conf in boxes_with_text:
         cleaned = clean_ocr_fragment(text)
@@ -217,6 +536,9 @@ def sort_ocr_boxes(
                 "cx": (min_x + max_x) / 2.0,
                 "cy": (min_y + max_y) / 2.0,
                 "min_x": min_x,
+                "max_x": max_x,
+                "min_y": min_y,
+                "max_y": max_y,
                 "height": max(1.0, max_y - min_y),
             }
         )
@@ -224,29 +546,16 @@ def sort_ocr_boxes(
     if not parsed:
         return []
 
-    parsed.sort(key=lambda item: (item["cy"], item["min_x"]))
+    heights = sorted(item["height"] for item in parsed)
+    med_h = heights[len(heights) // 2]
 
-    lines: List[List[Dict[str, Any]]] = []
-    for item in parsed:
-        placed = False
-        for line in lines:
-            avg_cy = sum(x["cy"] for x in line) / len(line)
-            avg_h = sum(x["height"] for x in line) / len(line)
-            if abs(item["cy"] - avg_cy) <= max(12.0, 0.6 * avg_h):
-                line.append(item)
-                placed = True
-                break
-        if not placed:
-            lines.append([item])
+    if not layout_aware:
+        return _order_leaf_block(parsed, med_h, merge_wrapped=False)
 
-    # Sort each line left-to-right and lines top-to-bottom
-    lines.sort(key=lambda line: sum(x["cy"] for x in line) / len(line))
+    blocks = _xy_cut_blocks(parsed, med_h)
     ordered: List[Tuple[str, float]] = []
-    for line in lines:
-        line.sort(key=lambda x: x["min_x"])
-        line_text = " ".join(x["text"] for x in line)
-        line_conf = sum(x["conf"] for x in line) / len(line)
-        ordered.append((line_text, line_conf))
+    for block in blocks:
+        ordered.extend(_order_leaf_block(block, med_h, merge_wrapped=True))
     return ordered
 
 
@@ -726,7 +1035,7 @@ class OCRSafetyPlugin:
         if not ordered_lines:
             return "", 0.0
 
-        ocr_text = ". ".join(text for text, _ in ordered_lines)
+        ocr_text = ". ".join(text.rstrip(". ") for text, _ in ordered_lines if text.rstrip(". "))
         avg_conf = sum(conf for _, conf in ordered_lines) / len(ordered_lines)
         return ocr_text, round(float(avg_conf), 4)
 

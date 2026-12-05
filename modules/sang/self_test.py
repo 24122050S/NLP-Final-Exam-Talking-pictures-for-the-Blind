@@ -29,7 +29,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from modules.sang.ocr_safety_plugin import OCRSafetyPlugin
+from modules.sang.ocr_safety_plugin import (
+    OCRSafetyPlugin,
+    estimate_skew_angle,
+    sort_ocr_boxes,
+    suppress_bright_watermarks,
+)
 from modules.sang.tts_plugin import TTSPlugin, format_narration, normalize_text_for_speech
 from shared.interfaces import CaptionOutput, OCRSafetyOutput, SpeechOutput
 
@@ -134,6 +139,65 @@ def run_formatter_unit_tests() -> List[Tuple[str, bool, str]]:
         and "sách giáo khoa" in norm_hist
     )
     checks.append(("TTS cleans History Markdown & normalizes eras/Roman numerals", ok_6, norm_hist))
+
+    # 7. Layout-aware Recursive XY-Cut reading order (multi-column cards vs receipt prices)
+    def _box(x1: float, y1: float, x2: float, y2: float) -> list:
+        return [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
+
+    diagram_boxes = [
+        (_box(150, 10, 450, 40), "NỘI DUNG CẢI CÁCH", 0.95),
+        # Left card (x: 10..190)
+        (_box(10, 90, 190, 115), "Phê phán những", 0.94),
+        (_box(10, 122, 190, 147), "hành vi sai của", 0.93),
+        (_box(10, 154, 190, 179), "Giáo hoàng.", 0.95),
+        # Right card (x: 260..460)
+        (_box(260, 90, 460, 115), "Đòi bãi bỏ những", 0.92),
+        (_box(260, 122, 460, 147), "hủ tục phiền toái.", 0.94),
+    ]
+    ordered_diagram = [t for t, _ in sort_ocr_boxes(diagram_boxes, layout_aware=True)]
+    receipt_boxes = [
+        (_box(10, 20, 140, 44), "ICED COFFEE", 0.95),
+        (_box(300, 20, 390, 44), "25,000", 0.95),
+        (_box(10, 56, 140, 80), "GREEN TEA", 0.95),
+        (_box(300, 56, 390, 80), "15,000", 0.95),
+    ]
+    ordered_receipt = [t for t, _ in sort_ocr_boxes(receipt_boxes, layout_aware=True)]
+    ok_7 = (
+        ordered_diagram == [
+            "NỘI DUNG CẢI CÁCH",
+            "Phê phán những hành vi sai của Giáo hoàng.",
+            "Đòi bãi bỏ những hủ tục phiền toái.",
+        ]
+        and ordered_receipt == ["ICED COFFEE 25,000", "GREEN TEA 15,000"]
+    )
+    checks.append(
+        (
+            "OCR XY-Cut separates multi-column cards & preserves receipts",
+            ok_7,
+            f"diagram={ordered_diagram} | receipt={ordered_receipt}",
+        )
+    )
+
+    # 8. Watermark suppression + FastAPI mode aliases (fast / ocr / detail)
+    import numpy as np
+
+    wm_canvas = np.full((120, 240, 3), 255, dtype=np.uint8)
+    wm_canvas[20:50, 20:100] = 232  # faint gray watermark on white
+    wm_canvas[70:100, 20:100] = 40  # real dark text
+    cleaned_wm = suppress_bright_watermarks(wm_canvas)
+    wm_cleared = int(cleaned_wm[35, 60, 0]) == 255 and int(cleaned_wm[85, 60, 0]) == 40
+
+    long_cap = CaptionOutput(" ".join(["Một bức ảnh mô tả khung cảnh rất chi tiết với nhiều vật thể"] * 12), 0.9, False, 100.0)
+    fast_txt = format_narration(long_cap, lang="vi", detail_mode="fast")
+    detail_txt = format_narration(long_cap, lang="vi", detail_mode="detail")
+    ok_8 = wm_cleared and (len(fast_txt.split()) <= 38) and (len(detail_txt.split()) > len(fast_txt.split()))
+    checks.append(
+        (
+            "Watermark filter & FastAPI mode aliases (fast/ocr/detail)",
+            ok_8,
+            f"wm_cleared={wm_cleared}, fast_words={len(fast_txt.split())}, detail_words={len(detail_txt.split())}",
+        )
+    )
 
     return checks
 

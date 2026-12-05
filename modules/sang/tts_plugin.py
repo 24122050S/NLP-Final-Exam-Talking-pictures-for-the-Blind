@@ -228,9 +228,12 @@ _ROMAN_CONTEXT_RE = re.compile(
 _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 _DETAIL_MODE_BUDGETS: Dict[str, Tuple[int, int]] = {
     "concise": (22, 38),
+    "fast": (22, 38),       # ROADMAP.md FastAPI alias (mode=fast)
+    "ocr": (35, 90),        # ROADMAP.md FastAPI alias (mode=ocr — generous OCR reading budget)
     "medium": (65, 90),
     "history_short": (65, 90),
     "detailed": (180, 220),
+    "detail": (180, 220),   # ROADMAP.md FastAPI alias (mode=detail)
     "book": (180, 220),
 }
 
@@ -545,6 +548,17 @@ async def _synthesize_edge_tts_bytes(
     return bytes(buffer)
 
 
+def _synthesize_gtts_fallback_bytes(text: str, lang: str = "vi") -> bytes:
+    """Optional in-memory MP3 fallback via gTTS if Edge-TTS websocket is temporarily unavailable."""
+    import io
+    from gtts import gTTS  # type: ignore
+
+    lang_code = "vi" if lang.lower().startswith("vi") else "en"
+    buf = io.BytesIO()
+    gTTS(text=text, lang=lang_code).write_to_fp(buf)
+    return buf.getvalue()
+
+
 def _run_coro_safely(coro: Any) -> Any:
     """Run an async coroutine safely from both sync scripts and running event loops."""
     try:
@@ -596,6 +610,9 @@ class TTSPlugin:
         self._audio_cache: "OrderedDict[Tuple[str, str, str], str]" = OrderedDict()
         self._cache_hits = 0
         self._cache_misses = 0
+        self._edge_retries = 0
+        self._fallback_hits = 0
+        self.max_retries = 2
 
     def _select_voice(self, lang: str) -> str:
         return self.vi_voice if lang.lower().startswith("vi") else self.en_voice
@@ -606,12 +623,16 @@ class TTSPlugin:
             "misses": self._cache_misses,
             "size": len(self._audio_cache),
             "max_size": self.cache_size,
+            "edge_retries": self._edge_retries,
+            "fallback_hits": self._fallback_hits,
         }
 
     def clear_cache(self) -> None:
         self._audio_cache.clear()
         self._cache_hits = 0
         self._cache_misses = 0
+        self._edge_retries = 0
+        self._fallback_hits = 0
 
     async def _synthesize_with_cache(
         self,
@@ -633,21 +654,40 @@ class TTSPlugin:
             return self._audio_cache[cache_key]
 
         self._cache_misses += 1
-        try:
-            audio_bytes = await _synthesize_edge_tts_bytes(
-                text=tts_text,
-                voice=voice,
-                rate_str=rate_str,
-            )
-            if audio_bytes:
-                audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
-                if self.cache_size > 0:
-                    self._audio_cache[cache_key] = audio_b64
-                    if len(self._audio_cache) > self.cache_size:
-                        self._audio_cache.popitem(last=False)
-                return audio_b64
-        except Exception as exc:
-            logger.warning("Edge-TTS synthesis failed (fallback to text only): %s", exc)
+        audio_bytes = b""
+        last_exc: Optional[Exception] = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                audio_bytes = await _synthesize_edge_tts_bytes(
+                    text=tts_text,
+                    voice=voice,
+                    rate_str=rate_str,
+                )
+                if audio_bytes:
+                    break
+            except Exception as exc:
+                last_exc = exc
+                if attempt < self.max_retries:
+                    self._edge_retries += 1
+                    await asyncio.sleep(0.25 * (2**attempt))
+
+        if not audio_bytes:
+            if last_exc is not None:
+                logger.warning("Edge-TTS failed after %d retries (%s); trying fallback.", self.max_retries, last_exc)
+            try:
+                audio_bytes = await asyncio.to_thread(_synthesize_gtts_fallback_bytes, tts_text, lang)
+                if audio_bytes:
+                    self._fallback_hits += 1
+            except Exception as fb_exc:
+                logger.warning("Fallback TTS unavailable (returning text-only): %s", fb_exc)
+
+        if audio_bytes:
+            audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
+            if self.cache_size > 0:
+                self._audio_cache[cache_key] = audio_b64
+                if len(self._audio_cache) > self.cache_size:
+                    self._audio_cache.popitem(last=False)
+            return audio_b64
         return None
 
     async def speak_guidance_async(
@@ -685,9 +725,11 @@ class TTSPlugin:
         lang: str = "vi",
         speech_rate: float = 1.0,
         detail_mode: Optional[str] = None,
+        mode: Optional[str] = None,
     ) -> SpeechOutput:
-        """Async version ideal for FastAPI endpoints."""
+        """Async version ideal for FastAPI endpoints (supports mode='fast'|'ocr'|'detail')."""
         start = time.perf_counter()
+        resolved_mode = detail_mode if detail_mode is not None else (mode if mode is not None else self.detail_mode)
         spoken_text = format_narration(
             caption_out=caption_out,
             ocr_out=ocr_out,
@@ -697,7 +739,7 @@ class TTSPlugin:
             max_total_words=self.max_total_words,
             auto_translate_en_to_vi=self.auto_translate_en_to_vi,
             translator_fn=self.translator_fn,
-            detail_mode=detail_mode if detail_mode is not None else self.detail_mode,
+            detail_mode=resolved_mode,
         )
         audio_b64 = await self._synthesize_with_cache(spoken_text, lang=lang, speech_rate=speech_rate)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
@@ -714,8 +756,9 @@ class TTSPlugin:
         lang: str = "vi",
         speech_rate: float = 1.0,
         detail_mode: Optional[str] = None,
+        mode: Optional[str] = None,
     ) -> SpeechOutput:
-        """Sync entry point matching TEAM_ROLES.md plugin signature."""
+        """Sync entry point matching TEAM_ROLES.md plugin signature (also accepts mode='fast'|'ocr'|'detail')."""
         return _run_coro_safely(
             self.format_and_speak_async(
                 caption_out=caption_out,
@@ -723,6 +766,7 @@ class TTSPlugin:
                 lang=lang,
                 speech_rate=speech_rate,
                 detail_mode=detail_mode,
+                mode=mode,
             )
         )
 
@@ -735,6 +779,7 @@ def format_and_speak(
     ocr_out: Optional[OCRSafetyOutput] = None,
     lang: str = "vi",
     speech_rate: float = 1.0,
+    mode: Optional[str] = None,
 ) -> SpeechOutput:
     """Module-level entry point matching TEAM_ROLES.md plugin signature."""
     global _DEFAULT_TTS_PLUGIN
@@ -745,4 +790,5 @@ def format_and_speak(
         ocr_out=ocr_out,
         lang=lang,
         speech_rate=speech_rate,
+        mode=mode,
     )
