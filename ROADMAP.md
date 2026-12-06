@@ -1,208 +1,198 @@
-# 🗺️ Roadmap Chi Tiết: Talking Pictures for the Blind
+# 🗺️ Roadmap Chi Tiết: Talking Pictures for the Blind (Vietnamese Historical Illustrated Books & Textbooks)
 
 > [!IMPORTANT]
-> **Mục tiêu kép của đồ án:**
-> 1. **Đạt điểm tối đa môn học (NLP):** Làm chủ quy trình khoa học **Dữ liệu → Huấn luyện (Train) → Đánh giá định lượng → Cải tiến mô hình vượt Baseline (Ablation Study)** thay vì chỉ gọi API có sẵn.
-> 2. **Xây dựng ứng dụng trợ năng hoàn thiện cho người khiếm thị:** Thiết kế giao diện **không cần nhìn (Eyes-Free UX)**, phản hồi giọng nói + rung (haptic), kiểm tra chất lượng ảnh mờ/tối, đọc chữ (OCR) và định hướng an toàn trong đời sống thực tế.
+> **Mục tiêu kép của đồ án (bám sát [LM-code_requirements.pdf](LM-code_requirements.pdf)):**
+> 1. **Đạt điểm tối đa môn học (LM/NLP):** Thực hiện trọn vẹn quy trình **Xác định bài toán → Kiểm định & làm sạch dữ liệu tiếng Việt → Cài đặt Baseline & Cải tiến (Ablation Study) → Đánh giá định lượng & định tính (Error Analysis) → Seminar (≤ 20 slide) & Báo cáo ACL Short Paper (tiếng Anh, ≤ 4 trang)**.
+> 2. **Giải quyết bài toán thực tiễn cho người khiếm thị Việt Nam:** Chuyển đổi các hình minh họa phức tạp trong sách tranh & SGK Lịch sử Việt Nam (tranh minh họa, bản đồ, biểu đồ, dòng thời gian, sơ đồ) thành **mô tả chính xác, ít ảo giác lịch sử và giọng đọc tiếng Việt đa mức độ** (*ngắn gọn / trung bình / chi tiết*).
+
+> [!NOTE]
+> **Tài liệu tham khảo gốc (cột Notes):** `[ĐIỀN TÊN & URL PAPER GỐC TỪ CỘT NOTES TẠI ĐÂY]`
+> Theo quy định đồ án, tài liệu trong cột *Notes* là **tài liệu tham khảo khởi đầu**, không phải đặc tả bắt buộc. Nhóm kế thừa ý tưởng bài toán *Talking Pictures for the Blind*, đồng thời **chuyển trọng tâm sang dữ liệu sách/SGK Lịch sử Việt Nam** (hưởng điểm cộng dữ liệu tiếng Việt & liên quan Việt Nam) và đề xuất pipeline **OCR-Aware & Context-Grounded Vietnamese Dense Captioning + Assistive TTS**.
 
 ---
 
-## 1. Tổng Quan Kiến Trúc Hệ Thống & Quy Trình Thực Nghiệm
+## 1. Mô Tả Bài Toán & Kiến Trúc Hệ Thống
 
-### 1.1. Kiến trúc Plugin Độc Lập & Ứng dụng End-to-End
+### 1.1. Phát biểu & Phạm vi bài toán
+- **Bài toán:** Cho một **hình minh họa trích từ sách tranh hoặc SGK Lịch sử Việt Nam** (`figure_image`, có thể kèm văn bản/ngữ cảnh của trang chứa hình và ảnh chụp/scan bị mờ nhẹ), hệ thống cần:
+  1. Kiểm tra chất lượng ảnh đầu vào (độ phân giải, độ mờ, độ tương phản) và trích xuất chính xác văn bản tiếng Việt bên trong hình theo đúng thứ tự đọc (dòng thời gian, sơ đồ nhiều cột, chú thích bản đồ/biểu đồ).
+  2. Sinh **mô tả tiếng Việt trung thực về cả thị giác lẫn kiến thức lịch sử** (tránh ảo giác tên nhân vật, mốc thời gian, sự kiện).
+  3. Định dạng câu mô tả thân thiện với người khiếm thị theo 3 mức độ (*concise / medium / detailed*), chuẩn hóa thuật ngữ lịch sử (`TCN`, thế kỉ, số La Mã) và tổng hợp giọng nói tiếng Việt tự nhiên.
+- **Ngoài phạm vi (Out of Scope cho báo cáo ACL 4 trang):**
+  - Không làm bài toán điều hướng vật cản giao thông đường phố (`YOLOv8n` trên `COCO128` giữ lại như thử nghiệm phụ tham khảo, không đưa vào pipeline lõi của sách lịch sử).
+  - Không đầu tư quá nặng vào tính năng app thương mại (PWA phức tạp, Haptic, Voice Commands đa tầng); chỉ xây **Web Demo trợ năng gọn nhẹ** (hỗ trợ bàn phím + Screen Reader ARIA + phát audio trực tiếp) để dồn thời gian cho thực nghiệm ML và phân tích lỗi.
 
-Ứng dụng được xây dựng dưới dạng **Mobile-First PWA (Progressive Web App)** chạy trực tiếp trên điện thoại Android/iOS (cài ra màn hình chính như app thật) kết nối tới **FastAPI Backend** điều phối các **Plugin độc lập** của 4 thành viên thông qua hợp đồng `shared/interfaces.py`:
+### 1.2. Kiến trúc Pipeline 4 Module Độc Lập
+Các module giao tiếp thông qua hợp đồng giữ nguyên tính tương thích ngược tại `shared/interfaces.py`:
 
 ```mermaid
 flowchart LR
-    U["Người khiếm thị (Điện thoại)"] --> UI["[Tài] PWA Eyes-Free UI (Chạm / Giọng nói / Rung)"]
-    UI --> QG["[Đạt] QualityGate Plugin (Kiểm tra mờ, tối, che ống kính)"]
-    QG -- "Ảnh lỗi" --> WARN["Cảnh báo giọng nói (Hướng dẫn chụp lại)"]
-    QG -- "Ảnh đạt chuẩn" --> VL["[Bản] CaptionEngine Plugin (Improved VLM + Confidence Filter)"]
-    QG -- "Chế độ đọc chữ / An toàn" --> OCR["[Sang] OCRSafety Plugin (Đọc nhãn + Vị trí vật cản)"]
-    VL --> TTS["[Sang] TTS Plugin (Hợp nhất câu ngắn gọn + Edge-TTS)"]
+    IMG["Ảnh hình minh họa SGK / Sách tranh (+ Ngữ cảnh trang)"] --> QG["[Đạt] QualityGate Plugin (Kiểm tra mờ/tối/độ phân giải & Tiền xử lý)"]
+    QG -- "Ảnh không đạt" --> WARN["Cảnh báo giọng nói (Hướng dẫn chụp/scan lại)"]
+    QG -- "Ảnh đạt chuẩn" --> OCR["[Sang] OCRSafety Plugin (RapidOCR + VietOCR + XY-Cut + Xóa Watermark)"]
+    QG --> VLM["[Bản] CaptionEngine Plugin (Context/OCR-Grounded VLM + Confidence Filter)"]
+    OCR -- "ocr_text (đúng thứ tự đọc)" --> VLM
+    VLM -- "caption + is_uncertain" --> TTS["[Sang] TTS Plugin (Làm sạch + 3 mức độ nghe + Chuẩn hóa Lịch sử + Edge-TTS)"]
     OCR --> TTS
-    TTS --> UI
+    TTS --> UI["[Tài] Accessible Web Demo (FastAPI + UI trợ năng nhẹ)"]
     WARN --> UI
 ```
 
-### 1.2. Thang Thực Nghiệm Khoa Học (Ăn Điểm Cộng Khuyến Khích)
-
-Để chứng minh rõ năng lực nghiên cứu và cải tiến so với Baseline, nhóm triển khai chuỗi thực nghiệm **Ablation Study** trên cùng một tập `Test` cố định trong `data/manifest.jsonl`:
+### 1.3. Thang Thực Nghiệm Khoa Học (Ablation Study)
+Toàn bộ thí nghiệm được chấm trên **cùng một tập `Test` cố định chia theo đầu sách** trong `data/manifest.jsonl` (tránh rò rỉ dữ liệu giữa các trang cùng cuốn sách):
 
 ```mermaid
 flowchart TD
-    B0["Baseline 0 [Tài]: Zero-Shot Pretrained (Chưa fine-tune)"] --> B1["Baseline 1 [Đạt]: Standard Fine-Tuning (Cross-Entropy + Greedy Decode)"]
-    B1 --> E1["Exp 1 [Đạt]: + Blind-Specific Augmentation (Giả lập mờ, rung, thiếu sáng)"]
-    E1 --> E2["Exp 2 [Bản]: + LoRA / Cosine LR / Label Smoothing + Beam Search"]
-    E2 --> E3["Exp 3 [Bản]: + CIDEr Optimization (SCST RL) hoặc Kiến trúc nâng cao"]
-    E3 --> E4["Exp 4 [Toàn hệ thống]: + Quality Gate [Đạt] + Confidence Filter [Bản] + OCRSafety/TTS [Sang]"]
-    E4 --> OPT["Production: FP16 / SDPA / ONNX (Giảm độ trễ dưới 2 giây)"]
+    B0["B0 [Tài]: Zero-Shot Pretrained VLM (Chỉ ảnh figure)"] --> B1["B1 [Đạt]: Standard QLoRA Fine-Tuning (Dữ liệu figure_detail gốc)"]
+    B1 --> E1["E1 [Đạt]: + Data Cleaning & Format Normalization (Lọc lặp vô tận, bỏ Markdown/Preamble)"]
+    E1 --> E2["E2 [Bản]: + OCR-Aware & Page-Context Grounding (Ghép OCR của Sang + Metadata/Context trang + Decoding Tuning)"]
+    E2 --> E3["E3 [Bản]: + Backbone Comparison / Hallucination-Aware Confidence Filter"]
+    E3 --> E4["E4 [Cả nhóm]: Full Assistive Pipeline (QualityGate + OCR/XY-Cut + Grounded VLM + Multi-Level Edge-TTS)"]
 ```
 
 ---
 
-## 2. Chiến Lược Dữ Liệu, Mô Hình & Độ Đo (Chuẩn NLP)
+## 2. Phân Tích Dữ Liệu Thật (`Dataset/`) & Chiến Lược Tiền Xử Lý
 
-### 2.1. Lựa chọn Dataset (Linh hoạt theo dữ liệu giảng viên gửi)
+### 2.1. Thống kê thực tế bộ dữ liệu giảng viên cung cấp
+Qua kiểm định toàn bộ thư mục `Dataset/` (14 tệp `.jsonl` và thư mục ảnh `*_Crop/`):
 
-> [!TIP]
-> **Việc đầu tiên Ngày 1–2:** Nhóm trưởng nhắn tin giảng viên lấy **bộ dữ liệu mẫu** trước để xác định chính xác ngôn ngữ yêu cầu (Tiếng Anh hay Tiếng Việt) và cấu trúc nhãn. Sau đó mở rộng/kết hợp theo bảng dưới đây:
+| Thuộc tính | Giá trị thực tế | Ghi chú cho thiết kế hệ thống |
+| :--- | :--- | :--- |
+| **Tổng số đầu sách** | **14 cuốn** (2 bộ) | 10 cuốn *Lịch sử Việt Nam bằng tranh* (`Picture Book`, 1.051 trang) + 4 cuốn *SGK Lịch sử và Địa lí 6–9* (*Kết nối tri thức*, `SGK`, 366 trang) |
+| **Tổng số trang JSONL** | **1.417 trang** | Có `caption_short` (1.417), `caption_detail` (1.417), `text_in_image` (1.339), `metadata` (1.417) |
+| **Tổng số ảnh thật (`.png`)** | **1.629 ảnh crop** | Khớp **100% (1.629/1.629)** với mảng `figure_detail` (`*_Crop/figure_pageX_Y.png`). **Không có ảnh nguyên trang (`page_XXXX.png`).** |
+| **Độ dài `figure_detail.caption`** | Trung bình **341,9 từ** (trung vị **344 từ**) | Khoảng 55 – 6.416 từ → Bài toán **Vietnamese Dense Image Captioning**, không phải caption ngắn 10–15 từ |
+| **Độ dài `text_in_image` (ngữ cảnh trang)** | Trung bình **160,7 từ** (trung vị **92 từ**) | Cung cấp tên nhân vật, mốc năm, tiêu đề bài học để chống ảo giác lịch sử |
 
-| Dataset | Ngôn ngữ | Đặc điểm nổi bật | Vai trò đề xuất trong đồ án |
-| :--- | :--- | :--- | :--- |
-| **Data mẫu của giảng viên** | Theo đề bài | Đúng chuẩn chấm điểm của môn học | Tập lõi bắt buộc (nếu có) để báo cáo kết quả chuẩn |
-| **VizWiz-Captions** | Tiếng Anh | Ảnh **do chính người khiếm thị chụp** (mờ, lệch góc, tối, sinh hoạt thật) + nhãn `quality issues` | **Vũ khí ăn điểm thực tiễn:** Chứng minh model chuẩn thất bại trên ảnh người khiếm thị và cách nhóm khắc phục |
-| **UIT-ViIC / KT-ViIC** | Tiếng Việt | Bộ ảnh caption tiếng Việt chuẩn học thuật | Dùng nếu nhóm làm ứng dụng **thuần Tiếng Việt** phục vụ người khiếm thị Việt Nam |
-| **Flickr8k / Flickr30k** | Tiếng Anh | Nhẹ (~8k–30k ảnh), sạch, mỗi ảnh 5 captions | Dùng để test nhanh pipeline train & debug code trước khi chạy tập lớn |
-| **TextCaps** | Tiếng Anh | Ảnh chứa văn bản (chai thuốc, bao bì, biển báo) | Dùng đánh giá riêng chế độ **Đọc chữ + Mô tả (OCR Fusion)** |
+### 2.2. Các vấn đề chất lượng dữ liệu đã phát hiện (Nội dung ăn điểm Mục I.2 PDF)
+1. **Lỗi lặp vô tận (Degenerate Repetition):** Có **4 mẫu `figure_detail`** (và một số `caption_short`/`caption_detail`) dài bất thường **> 1.000 từ** (lên tới 6.416 – 8.182 từ) do mô hình sinh dữ liệu ban đầu bị kẹt vòng lặp.
+2. **Nhiễu định dạng AI & Markdown:** Nhiều caption chứa `**in đậm**`, gạch đầu dòng, hoặc lời mở đầu thừa (*"Dưới đây là mô tả..."*) gây khó nghe khi đọc TTS.
+3. **Lỗi OCR & Ảo giác kiến thức lịch sử trong nhãn gốc:** Một số mẫu sinh tự động có sai sót nghiêm trọng — ví dụ trong `Hai Ba Trung/LSVNBT_T.06.jsonl`, bìa *Hai Bà Trưng* bị mô tả nhầm là *"cuộc kháng chiến chống Pháp"*, chữ Quốc ngữ bị nhầm thành *"chữ Hán"*, tên riêng bị lỗi dấu (*"Hải Bà Trưng"*, *"Tô Đinh"*, *"Báo Trẻ"*).
 
-**Gợi ý xử lý ngôn ngữ thông minh (nếu dùng VizWiz tiếng Anh nhưng muốn App nói tiếng Việt):**
-- **Cách 1 (Khuyên dùng nếu GPU vừa phải):** Huấn luyện End-to-End chuẩn trên VizWiz (Tiếng Anh) để có benchmark học thuật uy tín nhất, đồng thời tích hợp bước dịch mượt sang tiếng Việt ở tầng TTS/Narration hoặc chạy thêm thực nghiệm so sánh Pipeline Anh → Dịch Việt vs Fine-tune trực tiếp Tiếng Việt.
-- **Cách 2 (Thuần Tiếng Việt):** Dùng `UIT-ViIC` kết hợp tập con `VizWiz` đã dịch & hiệu đính tay tập Test để huấn luyện trực tiếp mô hình tiếng Việt.
-
-### 2.2. Lựa chọn Mô Hình theo Tài Nguyên GPU
-
-| Cấu hình phần cứng | Baseline 0 & 1 (Cơ sở) | Improved Model (Cải tiến ăn điểm cộng) | Kỹ thuật tối ưu đi kèm |
-| :--- | :--- | :--- | :--- |
-| **Tier A (Phổ biến):** Google Colab Free / Kaggle (`T4 16GB` hoặc `2x T4`) | **Modern Baseline:** `BLIP-base` (`blip-image-captioning-base`, 247M) hoặc `ViT-GPT2` fine-tune Cross-Entropy chuẩn | **`BLIP-base` Improved** (Blind-Aug + Label Smoothing + Discriminative LR + **SCST CIDEr RL** + Beam Search) **HOẶC** `Florence-2-base` (LoRA) / `ViT + BartPho` (nếu thuần Việt) | Mixed Precision (`FP16`), Gradient Accumulation, LoRA (`r=16`), `SDPA`, Export `ONNX/FP16` |
-| **Tier B (GPU mạnh):** RTX 3090/4090 (24GB) / A100 / Server Lab | `BLIP-base` hoặc `ViT-GPT2` fine-tune chuẩn | **`Qwen2-VL-2B-Instruct` (QLoRA)** hoặc `BLIP-large` / `Florence-2-large` | `BF16`, QLoRA 4-bit, `vLLM` / `ONNX Runtime` |
-
-### 2.3. Các hướng Cải Tiến cụ thể để giành Điểm Cộng
-
-1. **Blind-Specific Data Augmentation (`Exp 1` — Đạt):** Mô phỏng lỗi chụp thực tế của người khiếm thị (**Motion Blur, Defocus Blur, Low-light Gamma, Slight Tilt/Crop**) khi train → cải thiện điểm trên ảnh mờ/tối thực tế.
-2. **Tối ưu Huấn luyện & Giải mã (`Exp 2` — Bản):**
-   - Áp dụng **Gradual Unfreezing / LoRA** + **Cosine Annealing Warmup** + **Label Smoothing (0.1)**.
-   - So sánh định lượng các chiến lược Decoding: **Greedy** vs **Beam Search (`k=3, 5`) + Length Penalty + `no_repeat_ngram_size=3`** (diệt lỗi lặp từ).
-3. **Self-Critical Sequence Training (`Exp 3` — Bản):**
-   - Sau giai đoạn Cross-Entropy (XE), tiếp tục fine-tune tối ưu trực tiếp điểm **CIDEr** để giải quyết *Exposure Bias* và *Loss-Metric Mismatch* (hoặc nâng cấp kiến trúc với QLoRA nếu GPU mạnh).
-4. **An toàn chống ảo giác & Quality Gate (Đạt + Bản):**
-   - Kiểm tra độ sắc nét (Laplacian Variance), độ sáng và phát hiện che ống kính *trước* khi đưa vào AI.
-   - Kiểm tra độ tự tin (`avg_logprob`) của câu sinh ra: nếu dưới ngưỡng an toàn, chủ động cảnh báo độ không chắc chắn thay vì bịa đặt gây nguy hiểm.
-5. **Assistive Context Fusion (`OCRSafety` + `TTS` — Sang):**
-   - Tích hợp OCR nhẹ (`PaddleOCR` / `VietOCR` / `EasyOCR`) + gợi ý vị trí vật cản cơ bản, ghép tự nhiên vào câu nói không lặp ý với giọng `Edge-TTS` chỉnh được tốc độ.
-
-### 2.4. Bộ Độ Đo Đánh Giá Toàn Diện
-
-- **Độ đo NLP tự động (Automatic Metrics):** `BLEU-1/2/3/4`, `METEOR`, `ROUGE-L`, **`CIDEr`** (quan trọng nhất), và **`CLIPScore` / `BERTScore`**.
-- **Độ đo Bền vững (Robustness Breakdown):** Tách bảng điểm trên **Toàn tập Test** vs **Tập ảnh mờ/thiếu sáng/khó (`is_hard=true`)**.
-- **Độ đo Thành phần & Hệ thống:** Độ chính xác Quality Gate, Word Accuracy/CER của OCR, độ trễ End-to-End (ms), kích thước model (MB), VRAM (GB).
-- **Đánh giá Thực tế (Blindfold Usability Test):** Thử nghiệm bịt mắt sử dụng điện thoại với 5 tình huống thực tế (chấm theo thang 1–5).
+### 2.3. Quy tắc chia tập & Làm sạch (`data/manifest.jsonl`)
+- **Chia theo đầu sách (Book-Level Split, `seed=42`) — tuyệt đối KHÔNG chia ngẫu nhiên theo ảnh:** Đảm bảo không có 2 hình cùng một cuốn sách nằm lẫn ở `train` và `test`, phân tầng đủ cả 2 loại `Picture Book` và `SGK`:
+  - **Train (~70–75%):** ~10 cuốn (~1.150–1.200 hình)
+  - **Val (~10–15%):** 2 cuốn (1 *Picture Book* + 1 *SGK*, ~200 hình)
+  - **Test (~15%):** 2 cuốn (1 *Picture Book* + 1 *SGK*, ~200–250 hình)
+- **Tập Test Hiệu Đính Tay (Gold Test Subset — ~50–80 hình):** Nhóm tự kiểm tra và sửa tay lỗi ảo giác lịch sử/lỗi tên riêng trên một tập con của `Test` để báo cáo kết quả chuẩn xác bên cạnh toàn tập `Test` (điểm cộng lớn về tính chặt chẽ khoa học).
+- **Quy tắc làm sạch (`E1`):** Loại bỏ/cắt mẫu degenerate (> 800–1.000 từ hoặc tỷ lệ lặp n-gram cao), xóa Markdown & lời mở đầu AI, chuẩn hóa Unicode NFC tiếng Việt.
 
 ---
 
-## 3. Tóm Tắt Phân Công 4 Thành Viên Độc Lập 100% (25% Mỗi Người)
+## 3. Lựa Chọn Mô Hình & Độ Đo Đánh Giá (Chuẩn ACL Short Paper)
 
-> [!NOTE]
-> Xem chi tiết đầy đủ chữ ký hàm, lịch việc từng tuần và checklist DoD của từng bạn tại file `TEAM_ROLES.md`.
-> - **Độc lập tuyệt đối (Zero-Dependency):** Sau khi đóng băng `data/manifest.jsonl` và `shared/interfaces.py` vào **Ngày 1–2**, 4 bạn làm việc song song trong 4 thư mục riêng (`modules/dat/`, `modules/ban/`, `modules/sang/`, `modules/tai/`) mà **không phải chờ code hay checkpoint của nhau**.
+### 3.1. Mô hình VLM (Dense Vietnamese Captioning — thay thế `BLIP-base`)
+> Vì đầu ra là đoạn mô tả **tiếng Việt dài ~250–350 từ** về tranh/biểu đồ/bản đồ lịch sử, `BLIP-base` (tiếng Anh, câu ngắn) không phù hợp. Nhóm sử dụng các VLM đa ngôn ngữ hỗ trợ tốt tiếng Việt và chạy vừa GPU Colab/Kaggle (`T4 16GB` / `L4 24GB` / `A100`):
 
-| Thành viên | Thư mục sở hữu (25%) | Phụ trách Thực nghiệm ML | Plugin / Sản phẩm Bàn giao |
+| Vai trò | Mô hình đề xuất | Kỹ thuật huấn luyện & suy luận |
+| :--- | :--- | :--- |
+| **Baseline & Core VLM (Nhẹ, chuyên tiếng Việt)** | **`Vintern-1B-v3.5`** (`5CD-AI/Vintern-1B-v3_5`) | Chạy cực nhanh trên T4 16GB, mạnh về ảnh tài liệu/SGK tiếng Việt; fine-tune bằng **QLoRA 4-bit / LoRA (`r=16`)** |
+| **Improved / Comparison VLM (Đa ngôn ngữ mạnh)** | **`Qwen2.5-VL-3B-Instruct`** (hoặc `Qwen2-VL-2B-Instruct`) | Hỗ trợ độ phân giải động (Dynamic Resolution) tốt cho chữ nhỏ trên bản đồ/biểu đồ; fine-tune **QLoRA 4-bit** |
+| **OCR Engine (Track C — Sang)** | **`RapidOCR (PP-OCRv6)` + `VietOCR (vgg_seq2seq)`** + **Recursive XY-Cut** + **Watermark Suppression** | Đã chứng minh giảm CER trên ảnh SGK Lịch sử từ `0.4523` (EasyOCR) xuống **`0.1951`** (`Word Acc 70.09%`, `Token F1 87.99%`) |
+| **Speech Engine (Track C — Sang)** | **Assistive Narration Formatter (3 mức độ)** + **`Edge-TTS`** (`vi-VN-HoaiMyNeural` / `NamMinhNeural`) + LRU Cache | Làm sạch 100% Markdown/preamble, chuẩn hóa thuật ngữ lịch sử (`TCN`, số La Mã), cache hit `< 1 ms` |
+
+### 3.2. Bộ Độ Đo Đánh Giá (Mục I.4 & I.5 PDF)
+1. **Độ đo NLP tự động (Captioning — Dense Vietnamese):**
+   - **N-gram overlap:** `ROUGE-L` (quan trọng cho văn bản dài), `BLEU-4`, `METEOR`, `CIDEr`.
+   - **Ngữ nghĩa (Semantic):** **`BERTScore`** (dùng backbone đa ngôn ngữ `xlm-roberta-base` / `bert-base-multilingual-cased` hoặc `PhoBERT` — khắc phục nhược điểm chỉ khớp từ mặt chữ của BLEU).
+2. **Đánh giá trung thực lịch sử & trợ năng (LLM-as-a-Judge / Entity Metric):**
+   - **Historical Entity Recall/F1:** Tỷ lệ khớp thực thể quan trọng (mốc năm, nhân vật, địa danh trích từ `text_in_image` / `ocr_text`).
+   - **LLM-as-a-Judge** (mô tả rõ rubric 1–5 và prompt trong Appendix báo cáo): chấm 3 tiêu chí *(1) Visual Faithfulness (đúng hình)*, *(2) Historical Factuality (không bịa kiến thức lịch sử)*, *(3) Blind Listening Clarity (dễ nghe, có cấu trúc rõ ràng)*.
+3. **Độ đo OCR & Hệ thống:**
+   - **OCR:** `CER ↓`, `Word Accuracy ↑`, `Token F1 (VI Diacritics) ↑`, `Latency (ms)` — mở rộng đánh giá từ 10 ảnh lên **50–100+ hình có chữ** trong `Dataset/` + kiểm tra **Adaptive Preprocessing** cho ảnh chụp sách bị mờ/nghiêng.
+   - **TTS & End-to-End:** `Markdown Clean Rate`, `Word Budget Compliance`, `End-to-End Latency (ms)`, `VRAM (GB)`.
+4. **Phân tích định tính (Bắt buộc cho báo cáo ACL):**
+   - Phân tách kết quả theo **loại hình** (`Picture Book` vs `SGK`: tranh vẽ, bản đồ, biểu đồ, dòng thời gian).
+   - **Error Analysis:** Phân loại lỗi cụ thể (ảo giác lịch sử, đọc sai thứ tự cột, lặp từ, bỏ sót chú thích bản đồ) kèm cặp ví dụ *Before (`B0`/`B1`) vs After (`E2`)*.
+
+---
+
+## 4. Tóm Tắt Phân Công 4 Thành Viên Độc Lập (25% Mỗi Người)
+
+> Xem chi tiết chữ ký hàm, lịch việc từng tuần và checklist DoD tại [TEAM_ROLES.md](TEAM_ROLES.md).
+
+| Thành viên | Thư mục sở hữu | Thực nghiệm ML & Dữ liệu | Sản phẩm / Bàn giao |
 | :--- | :---: | :--- | :--- |
-| **Đạt** | `modules/dat/` | Chuẩn bị `data/manifest.jsonl` + EDA + Train **`B1`** (Baseline) & **`E1`** (Blind-Aug) | `QualityGatePlugin` + `outputs/preds_b1_dat.json`, `preds_e1_dat.json` |
-| **Bản** | `modules/ban/` | Train **`E2`** (LoRA/Decoding) & **`E3`** (SCST/Upgrade) + Bộ chấm chuẩn `evaluator.py` + Error Analysis | `CaptionPlugin` (tối ưu FP16 + Confidence Filter) + `preds_e2_ban.json`, `preds_e3_ban.json` |
-| **Sang** | `modules/sang/` | Đánh giá định lượng **OCR** (`Word Acc/CER`) trên tập có chữ + Benchmark **TTS** & Spatial Safety | `OCRSafetyPlugin` + `TTSPlugin` (hợp nhất câu trợ năng + Edge-TTS) |
-| **Tài** | `modules/tai/` | Chạy **`B0`** (Zero-shot Pretrained) + Đo End-to-End Latency + Điều phối **Blindfold Test** | `FastAPI Orchestrator` (4 Mock Plugins → Real) + **PWA Eyes-Free App** + Deploy HTTPS + Video Demo |
+| **Đạt** | `modules/dat/` | EDA toàn bộ 1.629 ảnh + Kiểm định lỗi nhãn + Chốt `data/manifest.jsonl` (chia theo đầu sách) + Train **`B1`** (Raw LoRA) & **`E1`** (Cleaned LoRA) | `QualityGatePlugin` (kiểm tra ảnh hình/chụp sách + adaptive flag) + `outputs/preds_b1_dat.json`, `preds_e1_dat.json` |
+| **Bản** | `modules/ban/` | Train **`E2`** (OCR-Aware & Page-Context Grounded VLM + Decoding Tuning) & **`E3`** (Backbone Comparison / Confidence Filter) + Bộ chấm `evaluator.py` + Error Analysis | `CaptionPlugin` (FP16/4-bit + Confidence Filter + Grounding) + `outputs/preds_e2_ban.json`, `preds_e3_ban.json` |
+| **Sang** | `modules/sang/` | Mở rộng OCR Ablation lên 50–100+ hình `Dataset/` + Cải tiến **Adaptive Preprocessing** cho ảnh mờ/nghiêng + Benchmark **TTS** 3 mức độ | `OCRSafetyPlugin` (RapidOCR+VietOCR+XY-Cut+Watermark) + `TTSPlugin` (Narration 3 mức độ + Edge-TTS) + Biểu đồ báo cáo |
+| **Tài** | `modules/tai/` | Chạy **`B0`** (Zero-shot VLM) + Xây script **LLM-as-a-Judge & Historical Entity Metric** + Đo End-to-End Latency | `FastAPI Orchestrator` + **Web Demo trợ năng gọn nhẹ** (ARIA/Keyboard/Audio) + `outputs/preds_b0_tai.json` + Video Demo |
 
 ---
 
-## 4. Lộ Trình Triển Khai Chi Tiết (8 Tuần — Kèm Bản Rút Gọn 4–6 Tuần)
+## 5. Lộ Trình Thực Hiện Theo Mốc Seminar & Báo Cáo Cuối Kỳ
 
-### Phase 0 — Ngày 1–2 (Đầu Tuần 1): Đóng Băng Data & Hợp Đồng Kỹ Thuật
-- **Mục tiêu:** Chốt 2 thứ dùng chung duy nhất để 4 bạn tách nhánh làm việc song song hoàn toàn.
-- **Công việc:**
-  - Xin data mẫu từ giảng viên; chốt ngôn ngữ (Anh / Việt / Song ngữ) và GPU (Colab/Kaggle/Local).
-  - **Đạt** xuất bản `data/manifest.jsonl` (cố định `train/val/test`, seed=42, cờ `is_hard`, `has_text`).
-  - **Cả nhóm** duyệt & đóng băng `shared/interfaces.py` (`QualityOutput`, `CaptionOutput`, `OCRSafetyOutput`, `SpeechOutput`).
-  - **Tài** tạo repo Git và 4 nhánh cá nhân + bộ `mocks.py` để phát triển app ngay.
+### Giai đoạn 0 (Ngày 1–2): Chốt Paper Gốc, Dữ Liệu & Hợp Đồng
+- Chốt chính xác **tài liệu tham khảo gốc từ cột Notes** để làm cơ sở so sánh cho Related Work và mục 8 báo cáo.
+- **Đạt** xuất bản `data/manifest.jsonl` (1.629 hình, chia theo đầu sách, gắn cờ `collection`, `has_text`, `is_degenerate`, đường dẫn ảnh hợp lệ 100%).
+- Giữ nguyên hợp đồng `shared/interfaces.py` (tương thích ngược với code nhánh `Sang`).
 
-### Phase 1 — Tuần 1–5: Chạy Song Song Độc Lập 100% Trong 4 Thư Mục Riêng
-- **Đạt (`modules/dat/`):** Hoàn thành EDA → `QualityGatePlugin` + 50 ảnh thực tế khó → Train xong **`B1`** & **`E1`** (Blind-Aug) → Pass `self_test.py`.
-- **Bản (`modules/ban/`):** Hoàn thành `evaluator.py` → Nghiên cứu Decoding & Train **`E2`** (LoRA/Smoothing/Beam) → Train **`E3`** (SCST / Upgrade) → Đóng gói `CaptionPlugin` (FP16 + Confidence Filter) → Pass `self_test.py`.
-- **Sang (`modules/sang/`):** Hoàn thành `OCRSafetyPlugin` (OCR + Spatial Hint) + đánh giá trên `has_text=true` → Hoàn thành `TTSPlugin` (Narration Formatter + Edge-TTS) + benchmark Latency → Pass `self_test.py`.
-- **Tài (`modules/tai/`):** Hoàn thành FastAPI với `mocks.py` + PWA Eyes-Free (chạm 60% dưới, vuốt đổi chế độ, Haptic, Audio Cues, High-Contrast Dark Mode, ARIA, Web Speech API Voice Commands, Local History) → Chạy **`B0`** (Zero-shot) → Deploy HTTPS bản Mock → Pass `self_test.py`.
+### Giai đoạn 1 (Chuẩn bị Seminar — ≤ 20 Slide)
+- Hoàn thiện đủ **9 mục bắt buộc của Seminar** (theo Mục II PDF):
+  1. Giới thiệu & động lực (người khiếm thị tiếp cận sách tranh/SGK Lịch sử Việt Nam).
+  2. Mô tả bài toán (phát biểu, phạm vi, I/O, ví dụ thật từ `Dataset/`, sơ đồ pipeline).
+  3. Các hướng tiếp cận liên quan & phân tích paper gốc trong cột *Notes*.
+  4. Phân tích bộ dữ liệu `Dataset/` (14 cuốn, 1.629 hình, độ dài caption ~342 từ, **chỉ ra các lỗi hallucination & degenerate repetition thật**).
+  5. Phương pháp đề xuất (`B0 → B1 → E1 → E2 → E3`, vai trò OCR+XY-Cut & Context Grounding).
+  6. Kế hoạch thực nghiệm & đánh giá (`ROUGE-L`, `BLEU-4`, `CIDEr`, `BERTScore`, `CER/WAcc`, `LLM-as-a-Judge`).
+  7. Kế hoạch phân tích định lượng & định tính (theo loại hình `Picture Book` vs `SGK`, Error Analysis).
+  8. Hướng phát triển.
+  9. Tài liệu tham khảo.
+- *(Ghi chú PDF: Lúc seminar chưa bắt buộc có kết quả train cuối cùng, nhưng nhóm đã có sẵn kết quả thật phần EDA `Dataset/` + OCR/TTS của Sang để trình bày cực kỳ thuyết phục!)*
 
-### Phase 2 — Tuần 6–7: Ngày Merge (0-Conflict), Chấm Bảng Tổng Hợp & Sửa Lỗi Thực Tế
-- **Bước 1 — Merge 4 PR vào `main` (0% xung đột):** Chỉ merge khi `self_test.py` của từng người đạt Pass 100%.
-- **Bước 2 — Chạy 2 lệnh tổng hợp:**
-  - **Bản** chạy `evaluator.py` chấm đồng loạt tất cả `outputs/preds_*.json` (`B0, B1, E1, E2, E3`) → ra **Bảng Ablation Study duy nhất** + **Error Analysis Trước–Sau**.
-  - **Tài** bật công tắc `USE_REAL_PLUGINS=true` trong `registry.py` → nối 4 Plugin thật thành 1 hệ thống hoàn chỉnh và deploy HTTPS bản thật.
-- **Bước 3 — Integration Fix & Blindfold Usability Test:**
-  - Xử lý lỗi thực tế khi ghép nối (xoay ảnh EXIF mobile, VRAM khi load đồng thời Caption + OCR, tinh chỉnh độ dài câu ghép TTS, chỉnh ngưỡng mờ/tối trên camera thật).
-  - Cả nhóm thực hiện **8–10 lượt Blindfold Test** (mỗi bạn mời 2–3 người bịt mắt thử nghiệm 5 tình huống) và chốt **Release v1.0**.
+### Giai đoạn 2 (Thực nghiệm Song Song 4 Track)
+- **Đạt:** Hoàn thiện `manifest.jsonl` + tập Gold Test hiệu đính tay (~50–80 hình) + `QualityGatePlugin` + train xong `B1`, `E1`.
+- **Bản:** Hoàn thiện `evaluator.py` + train xong `E2` (OCR + Context Grounded), `E3` (So sánh backbone / Confidence Filter) + `CaptionPlugin`.
+- **Sang:** Mở rộng OCR eval lên 50–100+ hình thật từ `Dataset/`, nâng cấp Adaptive Preprocessing khắc phục sụt giảm trên ảnh sạch/mờ, chốt `OCRSafetyPlugin` & `TTSPlugin` + biểu đồ chuẩn ACL.
+- **Tài:** Chạy `B0` (Zero-shot), xây bộ chấm `LLM-as-a-Judge` / Entity Accuracy, dựng FastAPI + Web Demo trợ năng gọn nhẹ.
 
-### Phase 3 — Tuần 8: Báo Cáo Khoa Học, Video Demo & Bảo Vệ Đồ Án
-- **Viết báo cáo chia đều 4 phần:** Đạt (Data, EDA, `B1`, `E1`, Quality Gate), Bản (`E2`, `E3`, Ablation, Error Analysis, Confidence Filter), Sang (OCR, Spatial Safety, TTS Narration Fusion), Tài (`B0`, System Architecture, Eyes-Free UX, Privacy & Blindfold Test).
-- **Quay Video Demo (2–3 phút):** Cảnh thực tế người dùng bịt mắt cầm điện thoại thao tác bằng chạm/giọng nói và nghe loa đọc kết quả.
-- **Tổng duyệt Q&A:** Chạy thử bảo vệ nội bộ và hoàn thiện `README.md`.
+### Giai đoạn 3 (Merge, Chấm Tổng Hợp & Error Analysis)
+- Merge 4 nhánh vào `main` (0 conflict — mỗi người pass `self_test.py`).
+- **Bản + Tài** chạy `evaluator.py` chấm đồng loạt `B0, B1, E1, E2, E3` trên cùng tập Test + Gold Test Subset → xuất **Bảng Ablation Study duy nhất**.
+- Cả nhóm làm **Error Analysis định tính** (chọn 4–6 ví dụ tiêu biểu: bản đồ, biểu đồ, tranh minh họa, dòng thời gian) để chứng minh tác động của Data Cleaning (`E1`) và OCR+Context Grounding (`E2`).
 
-### Bảng Ánh Xạ Rút Gọn (Nếu thời gian môn học ngắn hơn 8 tuần)
-
-| Thời lượng thực tế | Phase 0 (Đóng băng) | Phase 1 (4 Track Độc lập) | Phase 2 (Merge + Test + Fix) | Phase 3 (Báo cáo) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Kế hoạch 6 tuần** | Ngày 1–2 | Ngày 3 – Hết Tuần 3 | Tuần 4 – Tuần 5 | Tuần 6 |
-| **Kế hoạch 4 tuần (Nước rút)** | Ngày 1–2 | Ngày 3–17 (BLIP-base + Aug/Beam/LoRA + OCR/TTS + PWA) | Ngày 18–24 (Merge + Blindfold Test + Fix) | Ngày 25–28 |
+### Giai đoạn 4 (Báo Cáo ACL Short Paper & Đóng Gói Google Drive)
+- **Định dạng bắt buộc (Mục III PDF):**
+  - Template **ACL – Short Paper** (`https://github.com/acl-org/acl-style-files`), giữ nguyên font/size/margin chuẩn.
+  - Viết bằng **Tiếng Anh**, phần nội dung chính **tối đa 4 trang** (không tính *References* và *Appendix*), xuất **PDF**.
+  - Đủ **9 mục**: *Abstract → 1. Introduction → 2. Problem Description → 3. Related Work → 4. Method → 5. Experimental Setup → 6. Results and Analysis (định lượng + định tính + giải thích nguyên nhân) → 7. Conclusion and Future Work → 8. Summarization of the proposed method → 9. Data, source code and notebook (nén upload Google Drive + gắn link)*.
+  - Đưa prompt chi tiết (VLM grounding prompt, LLM-as-a-Judge rubric), bảng kết quả chi tiết từng cuốn sách và ví dụ dài vào **Appendix**.
 
 ---
 
-## 5. Cấu Trúc Thư Mục Dự Án (`d:\NLP_CK`) & Quy Trình Git
-
-### 5.1. Cấu trúc Repo chống xung đột Git 100%
+## 6. Cấu Trúc Thư Mục & Quy Trình Git
 
 ```text
-NLP_CK/
+CKI/
+├── Dataset/                     # Bộ dữ liệu gốc 14 cuốn (KHÔNG commit — đã có trong .gitignore)
 ├── data/
-│   ├── raw/                     # Ảnh thô (KHÔNG commit lên Git — dùng .gitignore)
-│   └── manifest.jsonl           # ĐÓNG BĂNG NGÀY 2: train / val / test (seed=42)
+│   ├── manifest.jsonl           # ĐÓNG BĂNG: 1.629 hình, chia train/val/test theo đầu sách (seed=42)
+│   └── gold_test_subset.jsonl   # ~50–80 mẫu Test đã hiệu đính tay lỗi ảo giác lịch sử
 ├── shared/
-│   └── interfaces.py            # ĐÓNG BĂNG NGÀY 2: QualityOutput, CaptionOutput, OCRSafetyOutput, SpeechOutput
+│   └── interfaces.py            # Hợp đồng 4 Plugin (giữ tương thích ngược)
 ├── modules/
-│   ├── dat/                     # [ĐẠT - 25%] Data, B1/E1, QualityGatePlugin, self_test.py
+│   ├── dat/                     # [ĐẠT - 25%] EDA, manifest, B1/E1, QualityGatePlugin, self_test.py
 │   ├── ban/                     # [BẢN - 25%] E2/E3, CaptionPlugin, evaluator.py, self_test.py
-│   ├── sang/                    # [SANG - 25%] OCRSafetyPlugin, TTSPlugin, self_test.py
-│   └── tai/                     # [TÀI - 25%] FastAPI (mocks + registry), PWA Eyes-Free, B0, self_test.py
+│   ├── sang/                    # [SANG - 25%] OCRSafetyPlugin, TTSPlugin, OCR/TTS evals, self_test.py
+│   └── tai/                     # [TÀI - 25%] B0, LLM-as-a-Judge, FastAPI + Accessible Web Demo, self_test.py
 ├── outputs/                     # preds_b0_tai.json, preds_b1_dat.json, preds_e1_dat.json, preds_e2_ban.json, preds_e3_ban.json
-├── reports/                     # Bảng Ablation CSV, biểu đồ loss/metrics, ảnh error analysis
-├── tests/                       # test_integration.py (chạy lúc Merge Tuần 6)
+├── reports/                     # Bảng Ablation, biểu đồ ACL, Error Analysis, draft Seminar & ACL Paper
 ├── ROADMAP.md
-├── TEAM_ROLES.md
-└── README.md
+└── TEAM_ROLES.md
 ```
 
-### 5.2. Quy trình Git cho 4 thành viên (0% Merge Conflict)
-- Nhánh `main`: Luôn ổn định; ghép đủ 4 module ở Tuần 6.
-- Nhánh cá nhân: `feat/dat-data-vision`, `feat/ban-improve-eval`, `feat/sang-ocr-tts`, `feat/tai-app-ux`.
-- **Quy tắc an toàn:** Tuyệt đối không sửa ngoài thư mục `modules/<ten_minh>/` sau Ngày 2; không push ảnh thô hay file trọng số nặng (`.pt`, `.ckpt`, `.onnx`) lên Git (lưu checkpoint lên Hugging Face Hub / Google Drive chung).
+**Quy tắc Git:** Không push ảnh nặng/checkpoint (`.pt`, `.safetensors`, `Dataset/`) lên Git (lưu checkpoint trên Hugging Face / Google Drive chung). Mỗi thành viên chỉ sửa trong `modules/<ten>/` sau khi đóng băng `data/manifest.jsonl`.
 
 ---
 
-## 6. Tiêu Chuẩn Thiết Kế Trợ Năng Cho Người Khiếm Thị (Accessibility Checklist)
+## 7. Bảng Theo Dõi Thực Nghiệm (Experiment Log Template)
 
-- [ ] **Thao tác không cần nhìn (Eyes-Free Gestures):** Chạm bất kỳ đâu ở 60% phía dưới màn hình để chụp & nghe mô tả ngay; vuốt ngang đổi chế độ (*Mô tả nhanh* ↔ *Đọc chữ & An toàn* ↔ *Mô tả chi tiết*) có tự đọc tên chế độ; nhấn đúp nghe lại.
-- [ ] **Phản hồi đa giác quan (Audio + Haptic):** Rung 1 nhịp + tiếng *tách* khi chụp; tiếng *bíp* nhẹ lặp đều khi đang xử lý; rung 2 nhịp khi có kết quả; rung dài cảnh báo khi ảnh quá mờ/tối.
-- [ ] **Điều khiển bằng giọng nói (Voice Commands):** *"Chụp ảnh"*, *"Đọc chữ"*, *"Đọc lại"*, *"Chậm lại"*, *"Nhanh hơn"*.
-- [ ] **Hỗ trợ người thị lực yếu (Low Vision):** High-Contrast Dark Mode (`#000000` / `#FFD600`, font ≥ `24px`, nút ≥ `64x64px`), đầy đủ `aria-label` và `aria-live="assertive"` tương thích TalkBack/VoiceOver.
-- [ ] **Quyền riêng tư & An toàn:** Ảnh xử lý trên RAM và xóa ngay; luôn cảnh báo độ không chắc chắn thay vì bịa đặt nội dung.
-
----
-
-## 7. Checklist Câu Hỏi Phản Biện Thường Gặp (Cả 4 Bạn Cùng Ôn)
-
-1. **Về Dữ liệu:** *Ảnh của người khiếm thị (như VizWiz) khác gì ảnh thông thường (COCO/Flickr)? Nhóm đã xử lý mất cân bằng / ảnh nhiễu như thế nào?*
-2. **Về Huấn luyện:** *Tại sao dùng Warmup + Cosine Annealing và Label Smoothing? Làm sao phát hiện và ngăn chặn Overfitting?*
-3. **Về Độ đo NLP:** *Tại sao `CIDEr` quan trọng hơn `BLEU` trong Image Captioning? Hạn chế của độ đo n-gram là gì và vì sao bổ sung `BERTScore`/`CLIPScore`?*
-4. **Về Cải tiến (Điểm cộng):** *Từng cải tiến (`E1`, `E2`, `E3`) đóng góp tăng bao nhiêu điểm trong bảng Ablation Study? Tại sao SCST (RL) giúp tăng CIDEr?*
-5. **Về Thực tế & An toàn:** *Nếu ảnh mờ/tối hoặc model không tự tin trên nhãn thuốc, ứng dụng xử lý thế nào? Độ trễ tổng từ lúc chạm đến lúc phát tiếng là bao nhiêu?*
-
----
-
-## 8. Bảng Mẫu Theo Dõi Thực Nghiệm (Experiment Log Template)
-
-| Exp ID | Mô hình & Cấu hình | Phụ trách | BLEU-4 | METEOR | ROUGE-L | CIDEr | CLIPScore / BERTScore | CIDEr (Ảnh khó) | Latency (ms) |
+| Exp ID | Mô hình & Cấu hình | Phụ trách | ROUGE-L | BLEU-4 | CIDEr | BERTScore | Entity F1 | LLM-Judge (1–5) | Latency (ms) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `B0` | Zero-shot Pretrained | Tài | - | - | - | - | - | - | - |
-| `B1` | Baseline (Standard XE + Greedy) | Đạt | - | - | - | - | - | - | - |
-| `E1` | `B1` + Blind-Specific Augmentation | Đạt | - | - | - | - | - | - | - |
-| `E2` | LoRA / Cosine LR / Smoothing + Beam Search | Bản | - | - | - | - | - | - | - |
-| `E3` | `E2` + SCST (CIDEr RL) / Model nâng cấp | Bản | - | - | - | - | - | - | - |
-| `E4` | Full Assistive System (QG + Caption + OCR/TTS) | Cả nhóm | - | - | - | - | - | - | *(End-to-End)* |
+| `B0` | Zero-Shot Pretrained VLM (`figure` only) | Tài | - | - | - | - | - | - | - |
+| `B1` | Standard QLoRA Fine-Tune (Raw `figure_detail`) | Đạt | - | - | - | - | - | - | - |
+| `E1` | `B1` + Data Cleaning & Format Normalization | Đạt | - | - | - | - | - | - | - |
+| `E2` | `E1` + OCR (`RapidOCR+VietOCR+XY-Cut`) & Page-Context Grounding | Bản | - | - | - | - | - | - | - |
+| `E3` | `E2` + Backbone Upgrade / Confidence Filter | Bản | - | - | - | - | - | - | - |
+| `E4` | Full Assistive Pipeline (`QG + OCR + VLM + Multi-Level TTS`) | Cả nhóm | - | - | - | - | - | - | *(End-to-End)* |
