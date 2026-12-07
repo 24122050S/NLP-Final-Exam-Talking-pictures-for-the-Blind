@@ -74,6 +74,7 @@ def evaluate_history_ocr(
     easyocr_tuned: bool,
     device: str,
     enable_spatial: bool = False,
+    preprocess_mode: str = "adaptive",
 ) -> Dict[str, Any]:
     plugin = OCRSafetyPlugin(
         ocr_backend=ocr_backend,
@@ -81,12 +82,22 @@ def evaluate_history_ocr(
         min_ocr_confidence=min_ocr_confidence,
         enable_spatial=enable_spatial,
         enable_preprocess=enable_preprocess,
+        preprocess_mode=preprocess_mode,
         easyocr_tuned=easyocr_tuned,
         device=device,
     )
 
+    def _resolve_img(item: Dict[str, Any]) -> Path:
+        p = img_dir / item["image"]
+        if p.exists():
+            return p
+        alt = PROJECT_ROOT / str(item.get("source_zip_path") or "")
+        if alt.exists():
+            return alt
+        raise FileNotFoundError(f"Image not found: {p} or {alt}")
+
     # Warm-up on first image so model loading is excluded from latency
-    first_bytes = (img_dir / samples[0]["image"]).read_bytes()
+    first_bytes = _resolve_img(samples[0]).read_bytes()
     _ = plugin.analyze_text_and_safety(first_bytes, lang="vi")
 
     rows: List[Dict[str, Any]] = []
@@ -94,9 +105,10 @@ def evaluate_history_ocr(
     waccs: List[float] = []
     f1s: List[float] = []
     latencies: List[float] = []
+    by_cat: Dict[str, Dict[str, List[float]]] = {}
 
     for item in samples:
-        img_bytes = (img_dir / item["image"]).read_bytes()
+        img_bytes = _resolve_img(item).read_bytes()
         out = plugin.analyze_text_and_safety(img_bytes, lang="vi")
         gt = item["ground_truth"]
         pred = out.ocr_text
@@ -110,10 +122,19 @@ def evaluate_history_ocr(
         f1s.append(tok_f1)
         latencies.append(out.latency_ms)
 
+        cat = item.get("category", "other")
+        bucket = by_cat.setdefault(cat, {"cer": [], "wacc": [], "f1": [], "lat": []})
+        bucket["cer"].append(cer)
+        bucket["wacc"].append(wacc)
+        bucket["f1"].append(tok_f1)
+        bucket["lat"].append(out.latency_ms)
+
         rows.append(
             {
                 "id": item["id"],
-                "category": item.get("category", ""),
+                "book": item.get("book", ""),
+                "doc_type": item.get("doc_type", ""),
+                "category": cat,
                 "cer": round(cer, 4),
                 "word_accuracy": round(wacc, 4),
                 "token_f1": round(tok_f1, 4),
@@ -123,15 +144,28 @@ def evaluate_history_ocr(
             }
         )
 
+    category_breakdown = {
+        cat: {
+            "num_samples": len(b["cer"]),
+            "mean_cer": round(statistics.mean(b["cer"]), 4),
+            "mean_word_accuracy": round(statistics.mean(b["wacc"]), 4),
+            "mean_token_f1": round(statistics.mean(b["f1"]), 4),
+            "latency_mean_ms": round(statistics.mean(b["lat"]), 2),
+        }
+        for cat, b in sorted(by_cat.items())
+    }
+
     return {
         "exp_name": exp_name,
         "backend": ocr_backend,
+        "preprocess_mode": preprocess_mode if enable_preprocess else "none",
         "num_samples": len(samples),
         "mean_cer": round(statistics.mean(cers), 4),
         "mean_word_accuracy": round(statistics.mean(waccs), 4),
         "mean_token_f1": round(statistics.mean(f1s), 4),
         "latency_mean_ms": round(statistics.mean(latencies), 2),
         "latency_p50_ms": round(statistics.median(latencies), 2),
+        "category_breakdown": category_breakdown,
         "details": rows,
     }
 
@@ -216,29 +250,55 @@ def write_markdown_report(
     source_archive: str,
     ocr_ablation: List[Dict[str, Any]],
     tts_eval: Dict[str, Any],
+    num_ocr_samples: int = 0,
+    num_books: int = 14,
 ) -> None:
+    n_ocr = num_ocr_samples or (ocr_ablation[0]["num_samples"] if ocr_ablation else 0)
+    n_tts = tts_eval.get("num_captions", 0)
     lines = [
         "# Sang (Track C) — Real Vietnamese History Dataset Evaluation",
         "",
-        f"Source dataset: `{source_archive}` (`10` real Vietnamese textbook timelines/diagrams/charts/maps + `20` real `figure_detail` captions).",
+        f"Source dataset: `{source_archive}` (`{n_ocr}` real Vietnamese textbook & picture-book figures across `{num_books}` books + `{n_tts}` real `figure_detail` captions).",
         "",
-        "## 1. Real History OCR 4-Way Ablation (10 Real Vietnamese Textbook Figures)",
-        "",
-        "| Experiment | Token F1 (VI Diacritics) ↑ | CER ↓ | Word Acc ↑ | Mean Latency (ms) | p50 Latency (ms) |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for r in ocr_ablation:
-        lines.append(
-            f"| {r['exp_name']} | {r['mean_token_f1'] * 100:.2f}% | {r['mean_cer']:.4f} | "
-            f"{r['mean_word_accuracy'] * 100:.2f}% | {r['latency_mean_ms']:.2f} | {r['latency_p50_ms']:.2f} |"
+    if ocr_ablation:
+        lines.extend(
+            [
+                f"## 1. Real History OCR 4-Way Ablation ({n_ocr} Real Vietnamese History Figures)",
+                "",
+                "| Experiment | Token F1 (VI Diacritics) ↑ | CER ↓ | Word Acc ↑ | Mean Latency (ms) | p50 Latency (ms) |",
+                "| :--- | :---: | :---: | :---: | :---: | :---: |",
+            ]
         )
+        for r in ocr_ablation:
+            lines.append(
+                f"| {r['exp_name']} | {r['mean_token_f1'] * 100:.2f}% | {r['mean_cer']:.4f} | "
+                f"{r['mean_word_accuracy'] * 100:.2f}% | {r['latency_mean_ms']:.2f} | {r['latency_p50_ms']:.2f} |"
+            )
+
+        best_breakdown = ocr_ablation[-1].get("category_breakdown") or {}
+        if best_breakdown:
+            lines.extend(
+                [
+                    "",
+                    f"### Per-Category Breakdown — {ocr_ablation[-1]['exp_name']}",
+                    "",
+                    "| Figure Category | Count | Token F1 (VI) ↑ | CER ↓ | Word Acc ↑ | Mean Latency (ms) |",
+                    "| :--- | :---: | :---: | :---: | :---: | :---: |",
+                ]
+            )
+            for cat, stats in best_breakdown.items():
+                lines.append(
+                    f"| `{cat}` | {stats['num_samples']} | {stats['mean_token_f1'] * 100:.2f}% | "
+                    f"{stats['mean_cer']:.4f} | {stats['mean_word_accuracy'] * 100:.2f}% | {stats['latency_mean_ms']:.2f} |"
+                )
 
     lines.extend(
         [
             "",
-            "## 2. Real History Caption Cleaning & Edge-TTS Benchmark (20 Real `figure_detail` Captions)",
+            f"## 2. Real History Caption Cleaning & Edge-TTS Benchmark ({n_tts} Real `figure_detail` Captions)",
             "",
-            f"- **Markdown & AI-preamble clean rate:** `{tts_eval['markdown_clean_rate'] * 100:.1f}%` (`{tts_eval['num_captions']}/{tts_eval['num_captions']}`)",
+            f"- **Markdown & AI-preamble clean rate:** `{tts_eval['markdown_clean_rate'] * 100:.1f}%` (`{int(round(tts_eval['markdown_clean_rate'] * n_tts))}/{n_tts}`)",
             f"- **Word budget compliance (`concise <= 38w`, `medium <= 90w`, `detailed <= 220w`):** `{tts_eval['word_budget_pass_rate'] * 100:.1f}%`",
             f"- **Average spoken length:** concise `{tts_eval['avg_words_concise']} words` | medium `{tts_eval['avg_words_medium']} words` | detailed `{tts_eval['avg_words_detailed']} words`",
             f"- **Edge-TTS latency:** cache miss `{tts_eval['tts_miss_mean_ms']:.2f} ms` → LRU cache hit **`{tts_eval['tts_cache_hit_mean_ms']:.2f} ms`** (`{tts_eval['tts_audio_samples_ok']}/5` MP3 streams verified)",
@@ -256,40 +316,44 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"])
     parser.add_argument("--skip-tts-network", action="store_true")
+    parser.add_argument("--tts-only", action="store_true", help="Run only the TTS caption benchmark (offline/CPU-safe)")
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     ocr_samples = manifest["ocr_samples"]
     tts_samples = manifest["tts_samples"]
-
-    configs = [
-        ("Exp A: EasyOCR Baseline (conf=0.60, raw)", "easyocr", 0.60, False, False),
-        ("Exp B: EasyOCR Improved (conf=0.30, CLAHE+tuned)", "easyocr", 0.30, True, True),
-        ("Exp C: RapidOCR PP-OCRv6 (conf=0.30, CLAHE)", "rapidocr", 0.30, True, False),
-        ("Exp D: RapidOCR + VietOCR Hybrid (conf=0.30, CLAHE)", "rapidocr_vietocr", 0.30, True, False),
-    ]
+    num_books = manifest.get("num_books_covered") or len({s.get("book", "") for s in ocr_samples})
 
     ocr_results: List[Dict[str, Any]] = []
-    for idx, (name, backend, min_conf, prep, tuned) in enumerate(configs, start=1):
-        print(f"\n--- History OCR Ablation [{idx}/{len(configs)}]: {name} ---")
-        res = evaluate_history_ocr(
-            samples=ocr_samples,
-            img_dir=args.img_dir,
-            exp_name=name,
-            ocr_backend=backend,
-            min_ocr_confidence=min_conf,
-            enable_preprocess=prep,
-            easyocr_tuned=tuned,
-            device=args.device,
-            enable_spatial=False,
-        )
-        ocr_results.append(res)
-        print(
-            f"    -> TokenF1={res['mean_token_f1']*100:.2f}% | CER={res['mean_cer']:.4f} "
-            f"| WAcc={res['mean_word_accuracy']*100:.2f}% | Latency={res['latency_mean_ms']:.1f}ms"
-        )
+    if not args.tts_only:
+        configs = [
+            ("Exp A: EasyOCR Baseline (conf=0.60, raw)", "easyocr", 0.60, False, False, "none"),
+            ("Exp B: EasyOCR Improved (conf=0.30, Adaptive+tuned)", "easyocr", 0.30, True, True, "adaptive"),
+            ("Exp C: RapidOCR PP-OCRv6 (conf=0.30, Adaptive)", "rapidocr", 0.30, True, False, "adaptive"),
+            ("Exp D: RapidOCR + VietOCR Hybrid (conf=0.30, Adaptive+XY-Cut)", "rapidocr_vietocr", 0.30, True, False, "adaptive"),
+        ]
 
-    print("\n--- History TTS Benchmark (20 real figure_detail captions) ---")
+        for idx, (name, backend, min_conf, prep, tuned, pmode) in enumerate(configs, start=1):
+            print(f"\n--- History OCR Ablation [{idx}/{len(configs)}]: {name} ({len(ocr_samples)} figs) ---")
+            res = evaluate_history_ocr(
+                samples=ocr_samples,
+                img_dir=args.img_dir,
+                exp_name=name,
+                ocr_backend=backend,
+                min_ocr_confidence=min_conf,
+                enable_preprocess=prep,
+                easyocr_tuned=tuned,
+                device=args.device,
+                enable_spatial=False,
+                preprocess_mode=pmode,
+            )
+            ocr_results.append(res)
+            print(
+                f"    -> TokenF1={res['mean_token_f1']*100:.2f}% | CER={res['mean_cer']:.4f} "
+                f"| WAcc={res['mean_word_accuracy']*100:.2f}% | Latency={res['latency_mean_ms']:.1f}ms"
+            )
+
+    print(f"\n--- History TTS Benchmark ({len(tts_samples)} real figure_detail captions) ---")
     tts_eval = evaluate_history_tts(tts_samples, skip_tts_network=args.skip_tts_network)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -297,17 +361,28 @@ def main() -> int:
     json_path = args.out_dir / "sang_history_eval.json"
 
     summary_ocr = [{k: v for k, v in r.items() if k != "details"} for r in ocr_results]
-    write_markdown_report(md_path, manifest.get("source_archive", ""), summary_ocr, tts_eval)
+    if not args.tts_only:
+        write_markdown_report(
+            md_path,
+            manifest.get("source_archive", ""),
+            summary_ocr,
+            tts_eval,
+            num_ocr_samples=len(ocr_samples),
+            num_books=num_books,
+        )
 
-    payload = {
-        "source_archive": manifest.get("source_archive", ""),
-        "ocr_ablation": summary_ocr,
-        "exp_d_details": ocr_results[-1]["details"],
-        "tts_eval": tts_eval,
-    }
-    json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n[SAVED] Markdown -> {md_path}")
-    print(f"[SAVED] JSON     -> {json_path}")
+        payload = {
+            "source_archive": manifest.get("source_archive", ""),
+            "num_ocr_samples": len(ocr_samples),
+            "num_books_covered": num_books,
+            "ocr_ablation": summary_ocr,
+            "exp_d_details": ocr_results[-1]["details"],
+            "tts_eval": tts_eval,
+        }
+        json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"\n[SAVED] Markdown -> {md_path}")
+        print(f"[SAVED] JSON     -> {json_path}")
+
     print(json.dumps({"ocr_ablation": summary_ocr, "tts_eval": {k: v for k, v in tts_eval.items() if k != "previews"}}, ensure_ascii=False, indent=2))
     return 0
 

@@ -222,18 +222,22 @@ def estimate_skew_angle(
     return best_ang if best_score >= min_gain_ratio * base_score else 0.0
 
 
-def deskew_for_ocr(image_rgb: np.ndarray) -> np.ndarray:
+def deskew_for_ocr(
+    image_rgb: np.ndarray,
+    angle: Optional[float] = None,
+    min_angle: float = 1.5,
+) -> np.ndarray:
     """Safely counter-rotate slightly tilted text labels/documents (2..12 deg)."""
     try:
         import cv2
     except ImportError:
         return image_rgb
 
-    angle = estimate_skew_angle(image_rgb)
-    if abs(angle) < 1.5:
+    est_angle = estimate_skew_angle(image_rgb) if angle is None else float(angle)
+    if abs(est_angle) < min_angle:
         return image_rgb
     h, w = image_rgb.shape[:2]
-    mat = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), angle, 1.0)
+    mat = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), est_angle, 1.0)
     return cv2.warpAffine(
         image_rgb,
         mat,
@@ -243,14 +247,109 @@ def deskew_for_ocr(image_rgb: np.ndarray) -> np.ndarray:
     )
 
 
+def assess_ocr_image_quality(
+    image_rgb: np.ndarray,
+    min_short_side: int = 360,
+    auto_deskew: bool = True,
+) -> Dict[str, Any]:
+    """Compute lightweight image diagnostics (< 5 ms) to drive Adaptive OCR Preprocessing.
+
+    Prevents clean/crisp images and directional motion-blurred captures from suffering
+    unnecessary CLAHE halos, unsharp ringing, or small-angle resampling blur.
+    """
+    h, w = image_rgb.shape[:2]
+    is_small = 0 < min(h, w) < min_short_side
+
+    try:
+        import cv2
+    except ImportError:
+        return {
+            "mean_luma": 128.0,
+            "p01_luma": 0.0,
+            "p95_luma": 255.0,
+            "p99_luma": 255.0,
+            "contrast_span": 255.0,
+            "blur_laplacian": 500.0,
+            "motion_anisotropy": 1.0,
+            "skew_angle": 0.0,
+            "is_small": is_small,
+            "is_dark": False,
+            "is_low_contrast": False,
+            "is_motion_blur": False,
+            "is_blurry": False,
+            "is_tilted": False,
+            "needs_clahe": False,
+            "needs_sharpen": False,
+            "needs_deskew": False,
+        }
+
+    gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY) if image_rgb.ndim == 3 else image_rgb
+    mean_luma = float(np.mean(gray))
+    p01, p95, p99 = [float(v) for v in np.percentile(gray, [1, 95, 99])]
+    contrast_span = p99 - p01
+    blur_laplacian = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+    # Detect directional motion blur via Sobel X/Y gradient energy anisotropy
+    gx = float(np.mean(np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)))) + 1e-6
+    gy = float(np.mean(np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)))) + 1e-6
+    motion_anisotropy = max(gx / gy, gy / gx)
+
+    skew_angle = estimate_skew_angle(image_rgb, min_angle=3.0) if auto_deskew else 0.0
+
+    # Use p01..p99 span so sparse white-background charts/timelines are not misflagged as low-contrast
+    is_dark = (mean_luma < 115.0) or (p95 < 165.0)
+    is_low_contrast = contrast_span < 110.0
+    is_motion_blur = motion_anisotropy > 1.85
+    # Only sharpen genuine isotropic softness; avoid unsharp ringing on directional hand-shake blur
+    is_blurry = (blur_laplacian < 135.0) and (not is_motion_blur)
+    # RapidOCR + VietOCR polygon perspective warp already handles small tilt (< 4.5 deg) cleanly;
+    # full-image warpAffine is reserved for larger tilts or combined dark/blurry degradations.
+    is_tilted = (abs(skew_angle) >= 4.5) or (
+        abs(skew_angle) >= 3.0 and (is_dark or is_low_contrast or is_blurry)
+    )
+
+    return {
+        "mean_luma": round(mean_luma, 2),
+        "p01_luma": round(p01, 2),
+        "p95_luma": round(p95, 2),
+        "p99_luma": round(p99, 2),
+        "contrast_span": round(contrast_span, 2),
+        "blur_laplacian": round(blur_laplacian, 2),
+        "motion_anisotropy": round(motion_anisotropy, 3),
+        "skew_angle": round(skew_angle, 2),
+        "is_small": is_small,
+        "is_dark": is_dark,
+        "is_low_contrast": is_low_contrast,
+        "is_motion_blur": is_motion_blur,
+        "is_blurry": is_blurry,
+        "is_tilted": is_tilted,
+        "needs_clahe": is_dark or is_low_contrast,
+        "needs_sharpen": is_blurry,
+        "needs_deskew": is_tilted,
+    }
+
+
 def preprocess_for_ocr(
     image_rgb: np.ndarray,
     pad_px: int = 16,
     min_short_side: int = 360,
     remove_watermarks: bool = True,
     auto_deskew: bool = True,
+    mode: str = "adaptive",
 ) -> np.ndarray:
-    """Suppress bright watermarks, auto-deskew tilted labels, enhance contrast (CLAHE), sharpen, and pad."""
+    """Preprocess image for OCR using either 'adaptive' (default), 'fixed', or 'none' mode.
+
+    - 'none': return image untouched.
+    - 'fixed': unconditional Watermark suppression + Auto-Deskew + Upscale + CLAHE + Sharpen + Pad
+      (legacy baseline kept for ablation comparisons).
+    - 'adaptive': diagnose luminance, contrast, blur, directional motion smear, and skew first;
+      trigger each transform only when needed so clean/crisp textbook figures suffer 0% regression
+      while dark/tilted/degraded captures retain robustness gains.
+    """
+    norm_mode = (mode or "adaptive").lower().strip()
+    if norm_mode == "none":
+        return image_rgb
+
     try:
         import cv2
     except ImportError:
@@ -259,40 +358,92 @@ def preprocess_for_ocr(
     img = image_rgb
     if remove_watermarks:
         img = suppress_bright_watermarks(img)
-    if auto_deskew:
-        img = deskew_for_ocr(img)
 
-    h, w = img.shape[:2]
-    short_side = min(h, w)
-    if 0 < short_side < min_short_side:
-        scale = min(1.8, float(min_short_side) / float(short_side))
-        img = cv2.resize(
+    if norm_mode == "fixed":
+        if auto_deskew:
+            img = deskew_for_ocr(img)
+
+        h, w = img.shape[:2]
+        short_side = min(h, w)
+        if 0 < short_side < min_short_side:
+            scale = min(1.8, float(min_short_side) / float(short_side))
+            img = cv2.resize(
+                img,
+                (max(1, int(w * scale)), max(1, int(h * scale))),
+                interpolation=cv2.INTER_CUBIC,
+            )
+
+        lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
+        l_chan, a_chan, b_chan = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        l_enhanced = clahe.apply(l_chan)
+        enhanced = cv2.cvtColor(cv2.merge((l_enhanced, a_chan, b_chan)), cv2.COLOR_LAB2RGB)
+
+        blurred = cv2.GaussianBlur(enhanced, (0, 0), sigmaX=1.0)
+        sharpened = cv2.addWeighted(enhanced, 1.25, blurred, -0.25, 0)
+
+        if pad_px > 0:
+            sharpened = cv2.copyMakeBorder(
+                sharpened,
+                pad_px,
+                pad_px,
+                pad_px,
+                pad_px,
+                borderType=cv2.BORDER_REPLICATE,
+            )
+        return sharpened
+
+    # Adaptive mode (default)
+    diag = assess_ocr_image_quality(
+        img,
+        min_short_side=min_short_side,
+        auto_deskew=auto_deskew,
+    )
+    modified = False
+
+    if diag["needs_deskew"]:
+        img = deskew_for_ocr(img, angle=diag["skew_angle"], min_angle=2.5)
+        modified = True
+
+    if diag["is_small"]:
+        h, w = img.shape[:2]
+        short_side = min(h, w)
+        if short_side > 0:
+            scale = min(1.8, float(min_short_side) / float(short_side))
+            img = cv2.resize(
+                img,
+                (max(1, int(w * scale)), max(1, int(h * scale))),
+                interpolation=cv2.INTER_CUBIC,
+            )
+            modified = True
+
+    if diag["needs_clahe"]:
+        # Gentle gamma lift for very dark captures before CLAHE
+        if diag["mean_luma"] < 85.0:
+            lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** 0.65) * 255.0, 0, 255).astype(np.uint8)
+            img = cv2.LUT(img, lut)
+        lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
+        l_chan, a_chan, b_chan = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        l_enhanced = clahe.apply(l_chan)
+        img = cv2.cvtColor(cv2.merge((l_enhanced, a_chan, b_chan)), cv2.COLOR_LAB2RGB)
+        modified = True
+
+    if diag["needs_sharpen"]:
+        blurred = cv2.GaussianBlur(img, (0, 0), sigmaX=1.0)
+        img = cv2.addWeighted(img, 1.15, blurred, -0.15, 0)
+        modified = True
+
+    if modified and pad_px > 0:
+        img = cv2.copyMakeBorder(
             img,
-            (max(1, int(w * scale)), max(1, int(h * scale))),
-            interpolation=cv2.INTER_CUBIC,
-        )
-
-    # Local contrast enhancement on lightness channel (helps low-light & white-on-dark labels)
-    lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
-    l_chan, a_chan, b_chan = cv2.split(lab)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    l_enhanced = clahe.apply(l_chan)
-    enhanced = cv2.cvtColor(cv2.merge((l_enhanced, a_chan, b_chan)), cv2.COLOR_LAB2RGB)
-
-    # Gentle unsharp mask to crisp up slightly blurred mobile photos
-    blurred = cv2.GaussianBlur(enhanced, (0, 0), sigmaX=1.0)
-    sharpened = cv2.addWeighted(enhanced, 1.25, blurred, -0.25, 0)
-
-    if pad_px > 0:
-        sharpened = cv2.copyMakeBorder(
-            sharpened,
             pad_px,
             pad_px,
             pad_px,
             pad_px,
             borderType=cv2.BORDER_REPLICATE,
         )
-    return sharpened
+    return img
 
 
 def clean_ocr_fragment(text: str) -> str:
@@ -730,6 +881,7 @@ class OCRSafetyPlugin:
         min_hazard_confidence: Optional[float] = 0.25,
         enable_spatial: bool = True,
         enable_preprocess: bool = True,
+        preprocess_mode: str = "adaptive",
         easyocr_tuned: bool = True,
         vietocr_model_name: str = "vgg_seq2seq",
         yolo_model_name: str = "yolov8n.pt",
@@ -747,6 +899,11 @@ class OCRSafetyPlugin:
         )
         self.enable_spatial = bool(enable_spatial)
         self.enable_preprocess = bool(enable_preprocess)
+        self.preprocess_mode = (
+            (preprocess_mode or "adaptive").lower().strip()
+            if self.enable_preprocess
+            else "none"
+        )
         self.easyocr_tuned = bool(easyocr_tuned)
         self.vietocr_model_name = vietocr_model_name
         self.yolo_model_name = yolo_model_name
@@ -912,7 +1069,12 @@ class OCRSafetyPlugin:
 
     def _run_ocr(self, image_rgb: np.ndarray, lang: str) -> Tuple[str, float]:
         reader = self._get_ocr_reader(lang)
-        ocr_input = preprocess_for_ocr(image_rgb) if self.enable_preprocess else image_rgb
+        effective_mode = self.preprocess_mode if self.enable_preprocess else "none"
+        ocr_input = (
+            preprocess_for_ocr(image_rgb, mode=effective_mode)
+            if effective_mode != "none"
+            else image_rgb
+        )
         raw_boxes: List[Tuple[Sequence[Sequence[float]], str, float]] = []
 
         if self.ocr_backend == "easyocr":

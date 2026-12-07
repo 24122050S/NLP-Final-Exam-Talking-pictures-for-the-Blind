@@ -31,7 +31,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from modules.sang.ocr_safety_plugin import (
     OCRSafetyPlugin,
+    assess_ocr_image_quality,
     estimate_skew_angle,
+    preprocess_for_ocr,
     sort_ocr_boxes,
     suppress_bright_watermarks,
 )
@@ -196,6 +198,45 @@ def run_formatter_unit_tests() -> List[Tuple[str, bool, str]]:
             "Watermark filter & FastAPI mode aliases (fast/ocr/detail)",
             ok_8,
             f"wm_cleared={wm_cleared}, fast_words={len(fast_txt.split())}, detail_words={len(detail_txt.split())}",
+        )
+    )
+
+    # 9. Adaptive Preprocessing avoids clean-image distortion while fixing dark/tilted captures
+    clean_rgb = np.asarray(Image.open(io.BytesIO(create_synthetic_medicine_label())).convert("RGB"))
+    clean_diag = assess_ocr_image_quality(clean_rgb)
+    clean_out = preprocess_for_ocr(clean_rgb, mode="adaptive")
+    clean_untouched = (
+        not clean_diag["needs_clahe"]
+        and not clean_diag["needs_deskew"]
+        and not clean_diag["needs_sharpen"]
+        and clean_out.shape == clean_rgb.shape
+        and np.array_equal(clean_out, suppress_bright_watermarks(clean_rgb))
+    )
+    dark_rgb = np.clip(clean_rgb.astype(np.float32) * 0.30, 0, 255).astype(np.uint8)
+    dark_diag = assess_ocr_image_quality(dark_rgb)
+    dark_out = preprocess_for_ocr(dark_rgb, mode="adaptive")
+    dark_lifted = dark_diag["needs_clahe"] and (float(dark_out.mean()) > float(dark_rgb.mean()) + 20.0)
+
+    import cv2
+
+    h_c, w_c = clean_rgb.shape[:2]
+    tilt_mat = cv2.getRotationMatrix2D((w_c / 2.0, h_c / 2.0), 8.0, 1.0)
+    tilted_rgb = cv2.warpAffine(clean_rgb, tilt_mat, (w_c, h_c), borderMode=cv2.BORDER_REPLICATE)
+    tilt_diag = assess_ocr_image_quality(tilted_rgb)
+
+    mb_kernel = np.zeros((7, 7), dtype=np.float32)
+    mb_kernel[3, :] = 1.0 / 7.0
+    motion_rgb = cv2.filter2D(clean_rgb, -1, mb_kernel)
+    motion_diag = assess_ocr_image_quality(motion_rgb)
+    motion_safe = not motion_diag["needs_sharpen"]
+
+    ok_9 = clean_untouched and dark_lifted and bool(tilt_diag["needs_deskew"]) and motion_safe
+    checks.append(
+        (
+            "Adaptive Preprocessing keeps clean untouched & fixes dark/tilted",
+            ok_9,
+            f"clean_untouched={clean_untouched}, dark_lifted={dark_lifted}, "
+            f"tilt_deg={tilt_diag['skew_angle']}, motion_safe={motion_safe}",
         )
     )
 

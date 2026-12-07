@@ -208,6 +208,10 @@ _MD_PREAMBLE_RE = re.compile(
     r"^\s*(?:(?:dưới\s+)?đây là\s+)?(?:bản\s+)?mô tả(?:\s+chi tiết)?(?:\s+về)?(?:\s+hình ảnh|\s+bức tranh|\s+trang tài liệu)?\s*[:：-]\s*",
     re.IGNORECASE,
 )
+_MD_MID_PREAMBLE_RE = re.compile(
+    r"(?:^|(?<=[\.\!\?\n]))\s*(?:dưới\s+đây\s+là|sau\s+đây\s+là)\s+[^:\n]{3,90}[:：]\s*",
+    re.IGNORECASE,
+)
 _MD_SECTION_HEADING_RE = re.compile(
     r"^\s*(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:\d+[\.\)]\s*)?"
     r"(?:mô tả\s+tổng\s+quan|tổng\s+quan|bối\s+cảnh[^:\n]{0,70}|đối\s+tượng\s+chính|chi\s+tiết[^:\n]{0,40}|kết\s+luận|tóm\s+tắt)"
@@ -260,6 +264,7 @@ def clean_markdown_for_speech(text: str) -> str:
         return ""
     raw = str(text).replace("\r\n", "\n").replace("\r", "\n").strip()
     raw = _MD_PREAMBLE_RE.sub("", raw)
+    raw = _MD_MID_PREAMBLE_RE.sub(" ", raw)
     raw = _MD_INLINE_LABEL_RE.sub("", raw)
 
     cleaned_lines = []
