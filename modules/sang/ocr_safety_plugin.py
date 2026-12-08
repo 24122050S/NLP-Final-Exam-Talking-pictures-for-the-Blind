@@ -916,6 +916,87 @@ class OCRSafetyPlugin:
         self._yolo_model: Any = None
         self._yolo_failed: bool = False
 
+    @staticmethod
+    def _load_vietocr_config_resilient(model_name: str) -> Any:
+        """Load VietOCR config with automatic fallback to official GitHub + Google Drive mirrors.
+
+        Handles upstream `vocr.vn` outages / expired certificates using standard verified HTTPS
+        mirrors from the official `pbcquoc/vietocr` repository (no TLS bypass).
+        """
+        import tempfile
+        import urllib.request
+        from pathlib import Path
+
+        from vietocr.tool.config import Cfg, url_config
+
+        cache_dir = Path(tempfile.gettempdir()) / "vietocr_mirror_cache"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        local_weights = Path(tempfile.gettempdir()) / f"{model_name}.pth"
+
+        # Official pbcquoc/vietocr Google Drive mirror IDs (from git commit 9ea1ea1)
+        gdrive_weight_ids = {
+            "vgg_seq2seq": "1nTKlEog9YFK74kPyX0qLwCWi60_YHHk4",
+        }
+
+        cfg: Any = None
+        try:
+            cfg = Cfg.load_config_from_name(model_name)
+        except Exception as exc:
+            logger.warning(
+                "Primary VietOCR config fetch failed (%s); falling back to official GitHub config mirror.",
+                exc,
+            )
+            import yaml
+
+            def _fetch_yaml(fname: str) -> Dict[str, Any]:
+                cached_yml = cache_dir / fname
+                if not cached_yml.exists() or cached_yml.stat().st_size == 0:
+                    gh_url = f"https://raw.githubusercontent.com/pbcquoc/vietocr/master/config/{fname}"
+                    with urllib.request.urlopen(gh_url, timeout=20) as resp:
+                        cached_yml.write_bytes(resp.read())
+                return yaml.safe_load(cached_yml.read_text(encoding="utf-8")) or {}
+
+            base_cfg = _fetch_yaml(url_config.get("base", "base.yml"))
+            model_yml = url_config.get(model_name, f"{model_name.replace('_', '-')}.yml")
+            model_cfg = _fetch_yaml(model_yml)
+            base_cfg.update(model_cfg)
+            cfg = Cfg(base_cfg)
+
+        # If weights point to vocr.vn (or local mirror cache already exists), ensure local verified weights
+        weights_ref = str(cfg.get("weights") or "")
+        if local_weights.exists() and local_weights.stat().st_size >= 10_000_000:
+            cfg["weights"] = str(local_weights)
+            cfg["pretrain"] = ""
+        elif "vocr.vn" in weights_ref and model_name in gdrive_weight_ids:
+            # Verify whether primary weights host is reachable; if not, download from official Drive mirror
+            primary_ok = False
+            try:
+                req = urllib.request.Request(weights_ref, method="HEAD")
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    primary_ok = resp.status == 200
+            except Exception:
+                primary_ok = False
+
+            if not primary_ok:
+                fid = gdrive_weight_ids[model_name]
+                mirror_url = f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
+                logger.info("Downloading official VietOCR (%s) weights from Google Drive mirror...", model_name)
+                tmp_dl = local_weights.with_suffix(".pth.part")
+                with urllib.request.urlopen(mirror_url, timeout=120) as resp, open(tmp_dl, "wb") as f_out:
+                    while True:
+                        chunk = resp.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        f_out.write(chunk)
+                if tmp_dl.stat().st_size < 10_000_000:
+                    tmp_dl.unlink(missing_ok=True)
+                    raise RuntimeError("Downloaded VietOCR mirror checkpoint is unexpectedly small")
+                tmp_dl.replace(local_weights)
+                cfg["weights"] = str(local_weights)
+                cfg["pretrain"] = ""
+
+        return cfg
+
     def _get_vietocr_predictor(self) -> Any:
         """Lazy-load VietOCR Vietnamese diacritics recognizer with Pillow>=10 & cuDNN-safe CPU fallback."""
         if self._vietocr_failed:
@@ -931,10 +1012,9 @@ class OCRSafetyPlugin:
         last_exc: Optional[Exception] = None
         for dev in devices_to_try:
             try:
-                from vietocr.tool.config import Cfg
                 from vietocr.tool.predictor import Predictor
 
-                cfg = Cfg.load_config_from_name(self.vietocr_model_name)
+                cfg = self._load_vietocr_config_resilient(self.vietocr_model_name)
                 cfg["cnn"]["pretrained"] = False
                 cfg["device"] = dev
                 cfg["predictor"]["beamsearch"] = False
