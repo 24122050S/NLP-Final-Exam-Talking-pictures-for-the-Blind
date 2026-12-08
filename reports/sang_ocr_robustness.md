@@ -1,13 +1,13 @@
-# Sang (Track C) — Blind-Photography OCR Robustness Breakdown
+# Sang (Track C) — Blind-Photography OCR Robustness Breakdown (Raw vs Fixed vs Adaptive)
 
-Backend: `rapidocr_vietocr` | Device: `cuda` | Samples per condition: `10` Vietnamese labels.
+Backend: `rapidocr_vietocr` | Device: `cuda` | Samples per condition: `10` Vietnamese images.
 
-Compares **Raw OCR** (`enable_preprocess=False`) vs **Assistive Preprocessed OCR** (`Watermark suppression + Auto-Deskew + CLAHE + Sharpen`).
+Compares **Raw OCR** (`none`) vs **Fixed Preprocessing** (`fixed`, unconditional CLAHE+Sharpen+Deskew) vs **Adaptive Preprocessing (Ours)** (`adaptive`, quality-gated).
 
-| Condition | Raw CER ↓ | Improved CER ↓ | Δ CER | Raw Word Acc ↑ | Improved Word Acc ↑ | Δ Word Acc | Mean Latency (ms) |
+| Condition | Raw CER ↓ | Fixed CER ↓ | Adaptive CER ↓ | Raw WAcc ↑ | Fixed WAcc ↑ (Δ) | Adaptive WAcc ↑ (Δ) | Adaptive Latency (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Clean (Original) | 0.0055 | **0.0078** | +0.0023 | 97.66% | **96.75%** | -0.91% | 293.4 |
-| Low-Light (Gamma 2.6) | 0.0081 | **0.0096** | +0.0015 | 96.75% | **95.98%** | -0.77% | 234.7 |
-| Motion Blur (7px Hand-Shake) | 0.0187 | **0.0352** | +0.0165 | 93.51% | **87.50%** | -6.01% | 247.3 |
-| Camera Tilt (+8°) | 0.0144 | **0.0165** | +0.0022 | 93.75% | **92.99%** | -0.76% | 301.4 |
-| Hard Combined (Dark + Blur + -7° Tilt) | 0.0906 | **0.0199** | -0.0707 | 85.23% | **93.29%** | +8.05% | 238.1 |
+| Clean (Original) | 0.0055 | 0.0078 | **0.0113** | 97.66% | 96.75% (-0.91%) | **95.32% (-2.34%)** | 219.1 |
+| Low-Light (Gamma 2.6) | 0.0081 | 0.0096 | **0.0034** | 96.75% | 95.98% (-0.77%) | **98.57% (+1.82%)** | 244.0 |
+| Motion Blur (7px Hand-Shake) | 0.0206 | 0.0362 | **0.0295** | 91.69% | 87.33% (-4.36%) | **88.58% (-3.11%)** | 253.8 |
+| Camera Tilt (+8°) | 0.0167 | 0.0131 | **0.0131** | 92.84% | 94.42% (+1.57%) | **94.42% (+1.57%)** | 261.3 |
+| Hard Combined (Dark + Blur + -7° Tilt) | 0.0846 | 0.0196 | **0.0138** | 86.14% | 92.47% (+6.32%) | **94.29% (+8.14%)** | 237.6 |

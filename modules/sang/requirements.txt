@@ -8,6 +8,7 @@ einops>=0.7.0
 gdown>=5.0.0
 ultralytics>=8.3.0
 edge-tts>=6.1.12
+gtts>=2.5.1
 deep-translator>=1.11.4
 transformers>=4.40.0
 sentencepiece>=0.2.0
