@@ -1,0 +1,18 @@
+# Core ML / VLM QLoRA dependencies (Google Colab T4 / L4 / A100 GPU)
+torch>=2.2.0
+torchvision>=0.17.0
+transformers>=4.49.0
+accelerate>=1.0.0
+peft>=0.13.0
+bitsandbytes>=0.44.0
+qwen-vl-utils>=0.0.8
+einops>=0.8.0
+timm>=1.0.9
+Pillow>=10.0.0
+numpy>=1.26.0
+tqdm>=4.66.0
+
+# Evaluation & Charting (works on both CPU and GPU)
+matplotlib>=3.8.0
+bert-score>=0.3.13
+scipy>=1.11.0
