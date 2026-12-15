@@ -242,16 +242,17 @@ class CaptionPlugin:
                 torch_dtype=dtype,
                 low_cpu_mem_usage=True,
                 trust_remote_code=True,
-                quantization_config=bnb_cfg,
-                device_map="auto" if dev == "cuda" else None,
-            )
-            if dev == "cpu":
-                self._model.to("cpu")
+            ).to(dev)
 
         if self.adapter_path and Path(self.adapter_path).exists():
             from peft import PeftModel
 
-            self._model = PeftModel.from_pretrained(self._model, self.adapter_path)
+            if self.backend == "vintern" and hasattr(self._model, "language_model"):
+                self._model.language_model = PeftModel.from_pretrained(
+                    self._model.language_model, self.adapter_path
+                )
+            else:
+                self._model = PeftModel.from_pretrained(self._model, self.adapter_path)
 
         self._model.eval()
         self._loaded = True

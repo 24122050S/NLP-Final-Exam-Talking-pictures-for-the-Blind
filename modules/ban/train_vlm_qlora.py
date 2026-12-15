@@ -298,6 +298,11 @@ def train_qwen_qlora(
                         best_val_loss = v_loss
                         model.save_pretrained(output_dir)
                         processor.save_pretrained(output_dir)
+                    output_dir.mkdir(parents=True, exist_ok=True)
+                    history["best_val_loss"] = None if best_val_loss == float("inf") else best_val_loss
+                    (output_dir / "loss_history.json").write_text(
+                        json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
 
         if val_items:
             v_loss = evaluate_val()
@@ -480,6 +485,11 @@ def train_vintern_lora(
                         output_dir.mkdir(parents=True, exist_ok=True)
                         model.language_model.save_pretrained(output_dir)
                         tokenizer.save_pretrained(output_dir)
+                    output_dir.mkdir(parents=True, exist_ok=True)
+                    history["best_val_loss"] = None if best_val_loss == float("inf") else best_val_loss
+                    (output_dir / "loss_history.json").write_text(
+                        json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
 
         if val_items:
             v_loss = evaluate_val()
