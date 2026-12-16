@@ -95,7 +95,7 @@ Mỗi thực nghiệm (`B0`, `B1`, `E1`, `E2`, `E3`) xuất đúng cùng một f
      - Thống kê phân bố độ dài caption, phân loại `Picture Book` vs `SGK`, thống kê và phát hiện các lỗi chất lượng dữ liệu thực tế: **4 mẫu lặp vô tận (> 1.000 từ)**, lỗi Markdown/preamble, lỗi OCR trong `text_in_image` và ví dụ ảo giác lịch sử (như bìa *Hai Bà Trưng*).
      - Chia `train/val/test` **theo đầu sách** (`seed=42`, mỗi tập có đủ cả `Picture Book` và `SGK`) thành `data/manifest.jsonl`, đồng thời phối hợp nhóm tạo `data/gold_test_subset.jsonl` (~50–80 hình đã hiệu đính tay lỗi sai lịch sử).
   2. **Model Track A (`B1` & `E1` — QLoRA Vietnamese VLM):**
-     - **`B1` (Standard Baseline Fine-Tuning):** Fine-tune QLoRA 4-bit (`Vintern-1B-v3.5` hoặc `Qwen2.5-VL-3B-Instruct`) trên dữ liệu `figure_detail` gốc (chỉ đưa ảnh vào). Xuất `outputs/preds_b1_dat.json`.
+     - **`B1` (Standard Baseline Fine-Tuning):** Fine-tune QLoRA 4-bit (`Qwen2.5-VL-3B-Instruct` hoặc `Qwen2-VL-2B-Instruct`) trên dữ liệu `figure_detail` gốc (chỉ đưa ảnh vào). Xuất `outputs/preds_b1_dat.json`.
      - **`E1` (+ Data Cleaning & Format Normalization):** Fine-tune cùng cấu hình trên dữ liệu đã lọc mẫu degenerate (> 1.000 từ), bỏ Markdown/preamble AI và chuẩn hóa tiếng Việt. Xuất `outputs/preds_e1_dat.json` + biểu đồ Train/Val Loss.
   3. **Plugin `QualityGatePlugin` (`modules/dat/quality_gate_plugin.py`):**
      - Hàm `check_quality(image_bytes: bytes) -> QualityOutput`: kiểm tra độ phân giải tối thiểu, độ mờ (Laplacian Variance), độ tương phản/độ sáng và độ nghiêng cho ảnh minh họa/ảnh chụp trang sách; hỗ trợ trả tín hiệu để bật **Adaptive Preprocessing** khi ảnh bị mờ/tối/nghiêng.
@@ -110,7 +110,7 @@ Mỗi thực nghiệm (`B0`, `B1`, `E1`, `E2`, `E3`) xuất đúng cùng một f
 - **3 sản phẩm bàn giao chính:**
   1. **Model Track B (`E2` & `E3` — Cải tiến lõi chống ảo giác lịch sử):**
      - **`E2` (OCR-Aware & Page-Context Grounded VLM + Decoding Tuning):** Đưa `ocr_text` (từ pipeline `RapidOCR+VietOCR+XY-Cut` của Sang) + `metadata` (tên sách, loại tài liệu) + trích đoạn `text_in_image` của trang vào prompt huấn luyện & suy luận QLoRA; kết hợp tinh chỉnh decoding (`repetition_penalty`, `no_repeat_ngram_size`, `max_new_tokens`) để diệt lỗi lặp vô tận và giảm ảo giác tên nhân vật/mốc năm. Xuất `outputs/preds_e2_ban.json`.
-     - **`E3` (Model Comparison / Hallucination-Aware Verification):** So sánh **backbone thứ 2** (VD: `Vintern-1B-v3.5` vs `Qwen2.5-VL-3B-Instruct`) hoặc áp dụng **Confidence / Factuality Filter** (dựa trên `avg_logprob` + kiểm tra mâu thuẫn năm/thực thể với OCR để gắn cờ `is_uncertain=True`). Xuất `outputs/preds_e3_ban.json`.
+     - **`E3` (Backbone Comparison & Hallucination-Aware Verification):** So sánh **backbone thứ 2** (`Qwen2-VL-2B-Instruct` vs `Qwen2.5-VL-3B-Instruct` cùng QLoRA 4-bit native `transformers`) kết hợp **Confidence / Factuality Filter** (`HistoricalFactualityVerifier` dựa trên `avg_logprob` + kiểm tra mâu thuẫn năm/thực thể với OCR để gắn cờ `is_uncertain=True`). Xuất `outputs/preds_e3_ban.json`.
   2. **Plugin `CaptionPlugin` (`modules/ban/caption_plugin.py`):**
      - Hàm `predict_caption(image_bytes: bytes, mode: str = "medium", ocr_context: str = "", page_context: str = "") -> CaptionOutput` (giữ giá trị mặc định để tương thích gọi chỉ với `image_bytes, mode`).
      - Tối ưu suy luận (`FP16`/`BF16` hoặc 4-bit quantization) + Confidence Filter chống ảo giác.
@@ -146,7 +146,7 @@ Mỗi thực nghiệm (`B0`, `B1`, `E1`, `E2`, `E3`) xuất đúng cùng một f
 - **Phụ thuộc ai?** Dùng `data/manifest.jsonl` cho `B0`/Eval và dùng **4 Mock Plugins** đúng chuẩn `shared/interfaces.py` để phát triển FastAPI + Web Demo song song, đến lúc merge chỉ đổi `USE_REAL_PLUGINS=true`.
 - **3 sản phẩm bàn giao chính:**
   1. **Thực nghiệm `Baseline 0` (`B0` — Zero-Shot Pretrained VLM):**
-     - Chạy Zero-shot model pretrained (`Vintern-1B-v3.5` và/hoặc `Qwen2.5-VL-3B-Instruct`) trên toàn bộ tập `Test` của `data/manifest.jsonl` (chỉ đưa ảnh `figure` + prompt chuẩn). Xuất `outputs/preds_b0_tai.json` làm điểm mốc đầu tiên của bảng Ablation.
+     - Chạy Zero-shot model pretrained (`Qwen2.5-VL-3B-Instruct` và/hoặc `Qwen2-VL-2B-Instruct`) trên toàn bộ tập `Test` của `data/manifest.jsonl` (chỉ đưa ảnh `figure` + prompt chuẩn). Xuất `outputs/preds_b0_tai.json` làm điểm mốc đầu tiên của bảng Ablation.
   2. **Bộ đánh giá Chuyên sâu (`modules/tai/judge_eval.py` — LLM-as-a-Judge & Historical Entity Accuracy):**
      - Đáp ứng trực tiếp Mục I.4 & III.2.5 của [LM-code_requirements.pdf](LM-code_requirements.pdf):
        - **Historical Entity F1:** Trích xuất các thực thể quan trọng (năm lịch sử, tên nhân vật/triều đại, địa danh) để đo độ trung thực kiến thức lịch sử giữa `B0`, `B1`, `E1`, `E2`, `E3`.

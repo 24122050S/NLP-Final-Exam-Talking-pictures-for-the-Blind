@@ -87,8 +87,8 @@ Qua kiểm định toàn bộ thư mục `Dataset/` (14 tệp `.jsonl` và thư 
 
 | Vai trò | Mô hình đề xuất | Kỹ thuật huấn luyện & suy luận |
 | :--- | :--- | :--- |
-| **Baseline & Core VLM (Nhẹ, chuyên tiếng Việt)** | **`Vintern-1B-v3.5`** (`5CD-AI/Vintern-1B-v3_5`) | Chạy cực nhanh trên T4 16GB, mạnh về ảnh tài liệu/SGK tiếng Việt; fine-tune bằng **QLoRA 4-bit / LoRA (`r=16`)** |
-| **Improved / Comparison VLM (Đa ngôn ngữ mạnh)** | **`Qwen2.5-VL-3B-Instruct`** (hoặc `Qwen2-VL-2B-Instruct`) | Hỗ trợ độ phân giải động (Dynamic Resolution) tốt cho chữ nhỏ trên bản đồ/biểu đồ; fine-tune **QLoRA 4-bit** |
+| **Core VLM (`B0`, `B1`, `E1`, `E2`)** | **`Qwen2.5-VL-3B-Instruct`** (`Qwen/Qwen2.5-VL-3B-Instruct`) | Hỗ trợ độ phân giải động (Dynamic Resolution) tốt cho chữ nhỏ trên bản đồ/biểu đồ và văn bản dài tiếng Việt; native `transformers`, fine-tune **QLoRA 4-bit (`r=16`)** vừa T4 16GB |
+| **Compact Comparison VLM (`E3`)** | **`Qwen2-VL-2B-Instruct`** (`Qwen/Qwen2-VL-2B-Instruct`) | Backbone nhẹ hơn (~2B tham số), native `transformers` (ổn định hơn `Vintern-1B` vốn phụ thuộc `trust_remote_code` cũ); dùng so sánh đánh đổi **Accuracy vs. Latency/VRAM** dưới cùng cấu hình QLoRA 4-bit |
 | **OCR Engine (Track C — Sang)** | **`RapidOCR (PP-OCRv6)` + `VietOCR (vgg_seq2seq)`** + **Recursive XY-Cut** + **Watermark Suppression** | Đã chứng minh giảm CER trên ảnh SGK Lịch sử từ `0.4523` (EasyOCR) xuống **`0.1951`** (`Word Acc 70.09%`, `Token F1 87.99%`) |
 | **Speech Engine (Track C — Sang)** | **Assistive Narration Formatter (3 mức độ)** + **`Edge-TTS`** (`vi-VN-HoaiMyNeural` / `NamMinhNeural`) + LRU Cache | Làm sạch 100% Markdown/preamble, chuẩn hóa thuật ngữ lịch sử (`TCN`, số La Mã), cache hit `< 1 ms` |
 

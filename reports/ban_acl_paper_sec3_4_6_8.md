@@ -22,7 +22,7 @@ Given a cropped historical figure image $I$, extracted reading-order OCR text $T
 
 - **Structured Anti-Hallucination Prompting:** The Vietnamese prompt explicitly anchors named entities, dates, and chart numbers to $T_{\text{ocr}}$ and $T_{\text{page}}$, forbids Markdown syntax and AI preambles, and instructs the model never to extrapolate unsupported historical eras or figures.
 - **Resource-Efficient QLoRA Fine-Tuning (`E2`):** We fine-tune `Qwen2.5-VL-3B-Instruct` using 4-bit NF4 QLoRA ($r=16, \alpha=32$, dropout $0.05$) on all linear attention and MLP projections with cosine learning-rate warmup (6%), gradient checkpointing, and capped dynamic resolution (`max_pixels` $= 512 \times 28^2$) to fit within a single 16GB T4 GPU. Crucially, cross-entropy loss is computed **exclusively on assistant target tokens** (prompt tokens masked with `-100`).
-- **Backbone Comparison & Decoding Controls (`E3`):** We compare `Qwen2.5-VL-3B-Instruct` against `Vintern-1B-v3.5` (a compact Vietnamese-specialized document VLM) under identical book-level splits and grounding prompts. To eliminate degenerate repetition loops common in dense >300-word generation, we ablate greedy decoding against length-aware balanced decoding (`repetition_penalty=1.15`, `no_repeat_ngram_size=4`) and beam search ($k=3$).
+- **Backbone Comparison & Decoding Controls (`E3`):** We compare `Qwen2.5-VL-3B-Instruct` (`E2`) against the more compact `Qwen2-VL-2B-Instruct` (`E3`, 4-bit QLoRA, native `transformers` without brittle `trust_remote_code` dependencies) under identical book-level splits and grounding prompts to quantify the accuracy--latency trade-off across model scales and generations. To eliminate degenerate repetition loops common in dense >300-word generation, we ablate greedy decoding against length-aware balanced decoding (`repetition_penalty=1.15`, `no_repeat_ngram_size=4`).
 
 ### 4.4 Hallucination-Aware Confidence and Historical Consistency Filter
 
@@ -46,7 +46,7 @@ All models are evaluated on the exact same leak-free **Book-Level Test Split** (
 
 - **Impact of Data Cleaning (`B1` → `E1`):** Filtering degenerate repetition samples (>850 words) and stripping Markdown reduces 4-gram repetition rate from `[TBD]%` to `[TBD]%` and improves ROUGE-L by `[TBD]` pts.
 - **Impact of OCR & Page-Context Grounding (`E1` → `E2`):** Injecting Sang's XY-Cut `ocr_text` and book metadata yields the largest jump on **SGK** (`+ [TBD]` ROUGE-L) and **Has-OCR-Text** figures (`+ [TBD]` Entity F1, `+ [TBD]` OCR Recall), confirming that explicit text grounding directly curbs historical hallucinations.
-- **Backbone & Decoding Trade-off (`E3`):** `Qwen2.5-VL-3B` vs. `Vintern-1B-v3.5` highlights accuracy vs. latency (`[TBD]` ms vs. `[TBD]` ms), while `HistoricalFactualityVerifier` catches `[TBD]%` of low-quality/hallucinated captions on the held-out test set.
+- **Backbone & Decoding Trade-off (`E3`):** Comparing `Qwen2.5-VL-3B-Instruct` (`E2`) vs. `Qwen2-VL-2B-Instruct` (`E3`) highlights accuracy vs. latency (`[TBD]` ms vs. `[TBD]` ms), while `HistoricalFactualityVerifier` catches `[TBD]%` of low-quality/hallucinated captions on the held-out test set.
 
 ### 6.2 Qualitative Error Analysis (Before vs. After)
 

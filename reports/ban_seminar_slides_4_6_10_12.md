@@ -71,9 +71,9 @@
 ### Tiêu đề slide
 **Exp E3: So Sánh 2 Backbone VLM Việt & `HistoricalFactualityVerifier`**
 
-- **So sánh 2 kiến trúc VLM phù hợp Colab T4 (16GB):**
-  - **`Qwen2.5-VL-3B-Instruct` (QLoRA 4-bit):** Mạnh về độ phân giải động cho bản đồ, biểu đồ, chữ nhỏ.
-  - **`Vintern-1B-v3.5` (LoRA):** VLM 1B chuyên tiếng Việt & tài liệu/SGK Việt Nam, suy luận nhanh, ít tốn VRAM.
+- **So sánh 2 kiến trúc VLM native `transformers` phù hợp Colab/Kaggle T4 (16GB):**
+  - **`Qwen2.5-VL-3B-Instruct` (`E2`, QLoRA 4-bit):** Thế hệ mới 3B tham số, mạnh về độ phân giải động cho bản đồ, biểu đồ, chữ nhỏ và mô tả dài tiếng Việt.
+  - **`Qwen2-VL-2B-Instruct` (`E3`, QLoRA 4-bit):** Backbone nhỏ gọn hơn (~2B tham số) để đánh giá trực tiếp sự đánh đổi giữa **độ chính xác vs. tốc độ suy luận / VRAM** trên cùng dữ liệu & prompt Grounding *(thay cho `Vintern-1B-v3.5` vốn yêu cầu `trust_remote_code` cũ không tương thích `transformers v5`)*.
 - **Bộ lọc Ảo giác & Độ Tin Cậy (`modules/ban/factuality_filter.py`):**
   - Kết hợp 4 tín hiệu để tính `confidence ∈ [0, 1]` và gắn cờ `is_uncertain`:
     1. **Token Confidence (`exp(avg_logprob)`)** từ đầu ra `generate()`.

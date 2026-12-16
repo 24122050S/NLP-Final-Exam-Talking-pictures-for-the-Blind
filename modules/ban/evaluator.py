@@ -436,10 +436,12 @@ def infer_experiment_label(path: Path) -> str:
     stem = path.stem.lower()
     mapping = {
         "preds_b0_tai": "B0: Zero-Shot Pretrained VLM",
+        "preds_b0_qwen25vl_zeroshot": "B0: Zero-Shot Qwen2.5-VL-3B",
         "preds_b1_dat": "B1: Standard QLoRA (Raw)",
         "preds_e1_dat": "E1: + Data Cleaning & Norm",
-        "preds_e2_ban": "E2: + OCR & Page-Context Grounding",
-        "preds_e3_ban": "E3: + Backbone / Factuality Filter",
+        "preds_e2_greedy_ablation": "E2-Greedy: Decoding Ablation",
+        "preds_e2_ban": "E2: Qwen2.5-VL-3B Grounded",
+        "preds_e3_ban": "E3: Qwen2-VL-2B Grounded",
     }
     for key, label in mapping.items():
         if key in stem:
