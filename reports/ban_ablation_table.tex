@@ -1,0 +1,16 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Experiment} & \textbf{ROUGE-L} $\uparrow$ & \textbf{BLEU-4} $\uparrow$ & \textbf{METEOR} $\uparrow$ & \textbf{CIDEr-D} $\uparrow$ & \textbf{BERTScore} $\uparrow$ & \textbf{Entity F1} $\uparrow$ & \textbf{Rep-4g} $\downarrow$ \\
+\midrule
+B0: Zero-Shot Qwen2.5-VL-3B & 14.12 & 4.11 & 17.43 & 0.256 & 84.02 & 27.66 & 0.5\% \\
+E2: Qwen2.5-VL-3B Grounded & 27.00 & 16.57 & 37.00 & 0.895 & 88.14 & 43.53 & 0.4\% \\
+E2-Greedy: Decoding Ablation & 32.07 & 23.04 & 41.31 & 1.079 & 89.10 & 66.68 & 14.2\% \\
+E3: Qwen2-VL-2B Grounded & 23.23 & 9.36 & 27.74 & 0.384 & 87.50 & 47.63 & 0.3\% \\
+\bottomrule
+\end{tabular}
+\caption{Unified ablation results on the book-level held-out Test split of Vietnamese historical figures.}
+\label{tab:main-ablation}
+\end{table*}
