@@ -1,0 +1,38 @@
+[
+  {
+    "sample_id": "Hai_Ba_Trung__figure_page2_0",
+    "book": "Hai Ba Trung",
+    "doc_type": "Picture Book",
+    "prediction": "Đây là một bức tranh minh họa lịch sử Việt Nam vẽ theo phong cách truyền thống. Bức tranh khắc họa các nhân vật lịch sử trong bối cảnh cổ xưa với đường nét rõ ràng.",
+    "confidence": 0.58,
+    "is_uncertain": true,
+    "latency_ms": 12.5
+  },
+  {
+    "sample_id": "Hai_Ba_Trung__figure_page7_0",
+    "book": "Hai Ba Trung",
+    "doc_type": "Picture Book",
+    "prediction": "Đây là một bức tranh minh họa lịch sử Việt Nam vẽ theo phong cách truyền thống. Bức tranh khắc họa các nhân vật lịch sử trong bối cảnh cổ xưa với đường nét rõ ràng.",
+    "confidence": 0.58,
+    "is_uncertain": true,
+    "latency_ms": 12.5
+  },
+  {
+    "sample_id": "Lich_Su_va_Dia_Li_9__figure_page45_0",
+    "book": "Lich Su va Dia Li 9",
+    "doc_type": "SGK",
+    "prediction": "Đây là một hình minh họa trong sách giáo khoa lịch sử Việt Nam. Hình ảnh trình bày sơ đồ hoặc biểu đồ với các mốc thời gian và số liệu cơ bản, bố cục rõ ràng nhưng chưa có thông tin ngữ cảnh trang để xác nhận chi tiết.",
+    "confidence": 0.62,
+    "is_uncertain": false,
+    "latency_ms": 12.5
+  },
+  {
+    "sample_id": "Lich_Su_va_Dia_Li_9__figure_page78_1",
+    "book": "Lich Su va Dia Li 9",
+    "doc_type": "SGK",
+    "prediction": "Đây là một hình minh họa trong sách giáo khoa lịch sử Việt Nam. Hình ảnh trình bày sơ đồ hoặc biểu đồ với các mốc thời gian và số liệu cơ bản, bố cục rõ ràng nhưng chưa có thông tin ngữ cảnh trang để xác nhận chi tiết.",
+    "confidence": 0.62,
+    "is_uncertain": false,
+    "latency_ms": 12.5
+  }
+]

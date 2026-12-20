@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Talking Pictures for the Blind — Trợ Lý Đọc Hình Minh Họa Lịch Sử Việt Nam</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Chuyển thẳng tới nội dung chính</a>
+
+  <!-- Live region for Screen Readers (NVDA / JAWS / VoiceOver) -->
+  <div id="sr-announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <header class="app-header" role="banner">
+    <div class="header-inner">
+      <div>
+        <h1>Talking Pictures for the Blind</h1>
+        <p class="subtitle">Trợ lý mô tả hình minh họa Sách tranh &amp; SGK Lịch sử Việt Nam dành cho người khiếm thị</p>
+      </div>
+      <div class="header-actions">
+        <span id="plugin-badge" class="badge" aria-label="Chế độ plugin hiện tại">Đang kiểm tra kết nối...</span>
+        <button id="contrast-toggle" type="button" class="btn btn-secondary" aria-pressed="false" title="Phím tắt: Alt+C">
+          Tương phản cao (Alt+C)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" role="main">
+    <section class="panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">1. Chọn hình minh họa Lịch sử &amp; Tùy chỉnh giọng đọc</h2>
+
+      <form id="describe-form" novalidate>
+        <div class="form-group">
+          <label for="image-input" class="form-label">
+            Tải lên ảnh hình minh họa (tranh vẽ, bản đồ, biểu đồ, dòng thời gian) — <kbd>Alt+U</kbd>
+          </label>
+          <input
+            id="image-input"
+            name="file"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            aria-describedby="upload-help"
+          />
+          <p id="upload-help" class="help-text">
+            Hỗ trợ PNG, JPG, WEBP. Hoặc dùng nhanh 1 trong 2 mẫu sách Lịch sử có sẵn bên dưới.
+          </p>
+        </div>
+
+        <div id="preview-wrap" class="preview-wrap hidden">
+          <img id="image-preview" alt="Xem trước hình minh họa lịch sử đã chọn" />
+        </div>
+
+        <div class="sample-bar" role="group" aria-label="Ảnh mẫu Lịch sử Việt Nam">
+          <span class="sample-label">Thử nhanh mẫu có sẵn:</span>
+          <button type="button" class="btn btn-outline sample-btn" data-sample="hai_ba_trung_cover">
+            Bìa Hai Bà Trưng (40 SCN)
+          </button>
+          <button type="button" class="btn btn-outline sample-btn" data-sample="timeline_1945_1954">
+            Dòng thời gian 1945–1954
+          </button>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend>Mức độ chi tiết khi nghe (<kbd>Alt+1</kbd> / <kbd>Alt+2</kbd> / <kbd>Alt+3</kbd>)</legend>
+          <div class="radio-row">
+            <label class="radio-card">
+              <input type="radio" name="mode" value="concise" />
+              <span><strong>Ngắn gọn</strong> (≤ 38 từ)</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="mode" value="medium" checked />
+              <span><strong>Trung bình</strong> (≤ 90 từ)</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="mode" value="detailed" />
+              <span><strong>Chi tiết</strong> (≤ 220 từ)</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="controls-grid">
+          <div class="form-group">
+            <label for="speech-rate" class="form-label">
+              Tốc độ đọc: <strong id="rate-display">1.0x</strong>
+            </label>
+            <input
+              id="speech-rate"
+              name="speech_rate"
+              type="range"
+              min="0.8"
+              max="1.5"
+              step="0.1"
+              value="1.0"
+              aria-valuemin="0.8"
+              aria-valuemax="1.5"
+              aria-valuenow="1.0"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="page-context" class="form-label">Ngữ cảnh trang sách (tùy chọn)</label>
+            <input
+              id="page-context"
+              name="page_context"
+              type="text"
+              placeholder="VD: Bài 6 - Khởi nghĩa Hai Bà Trưng năm 40..."
+            />
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button id="submit-btn" type="submit" class="btn btn-primary" title="Phím tắt: Alt+Enter">
+            Phân tích &amp; Đọc mô tả (Alt+Enter)
+          </button>
+          <button id="play-btn" type="button" class="btn btn-secondary" disabled title="Phím tắt: Alt+P">
+            Phát / Tạm dừng (Alt+P)
+          </button>
+          <button id="replay-btn" type="button" class="btn btn-secondary" disabled title="Phím tắt: Alt+R">
+            Đọc lại từ đầu (Alt+R)
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section id="result-panel" class="panel" aria-labelledby="result-heading" aria-live="polite">
+      <h2 id="result-heading">2. Kết quả mô tả &amp; Âm thanh trợ năng</h2>
+
+      <div id="status-banner" class="banner banner-info" role="status">
+        Sẵn sàng. Chọn ảnh hoặc nhấn vào một mẫu Lịch sử để bắt đầu.
+      </div>
+
+      <div id="uncertainty-banner" class="banner banner-warning hidden" role="alert">
+        ⚠️ Cảnh báo độ tin cậy: Mô hình có độ tự tin thấp ở ảnh này, vui lòng đối chiếu thêm với sách giáo khoa.
+      </div>
+
+      <div class="audio-box">
+        <label for="audio-player" class="form-label">Trình phát âm thanh tiếng Việt</label>
+        <audio id="audio-player" controls preload="auto"></audio>
+        <button id="browser-tts-btn" type="button" class="btn btn-outline hidden">
+          Đọc bằng giọng trình duyệt (Web Speech API)
+        </button>
+      </div>
+
+      <div class="output-grid">
+        <article class="output-card">
+          <h3>Văn bản đọc cho người khiếm thị (TTS Spoken Text)</h3>
+          <p id="spoken-text" class="output-text">—</p>
+        </article>
+
+        <article class="output-card">
+          <h3>Chữ nhận diện trong hình (OCR + XY-Cut)</h3>
+          <p id="ocr-text" class="output-text">—</p>
+          <p id="spatial-hint" class="meta-line"></p>
+        </article>
+      </div>
+
+      <details class="latency-details" open>
+        <summary>Thống kê độ trễ End-to-End (QualityGate → OCR → Grounded VLM → TTS)</summary>
+        <div class="latency-grid" id="latency-grid">
+          <div class="metric-tile"><span>QualityGate</span><strong id="lat-qg">—</strong></div>
+          <div class="metric-tile"><span>OCR + XY-Cut</span><strong id="lat-ocr">—</strong></div>
+          <div class="metric-tile"><span>Grounded VLM</span><strong id="lat-vlm">—</strong></div>
+          <div class="metric-tile"><span>TTS</span><strong id="lat-tts">—</strong></div>
+          <div class="metric-tile metric-total"><span>Tổng E2E</span><strong id="lat-total">—</strong></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel shortcuts-panel" aria-labelledby="shortcuts-heading">
+      <h2 id="shortcuts-heading">Phím tắt hỗ trợ người khiếm thị</h2>
+      <ul class="shortcuts-list">
+        <li><kbd>Alt+U</kbd>: Chọn tệp ảnh minh họa</li>
+        <li><kbd>Alt+Enter</kbd>: Phân tích và phát giọng đọc</li>
+        <li><kbd>Alt+P</kbd>: Phát / Tạm dừng âm thanh</li>
+        <li><kbd>Alt+R</kbd>: Đọc lại từ đầu</li>
+        <li><kbd>Alt+1</kbd> / <kbd>Alt+2</kbd> / <kbd>Alt+3</kbd>: Chuyển mức Ngắn gọn / Trung bình / Chi tiết</li>
+        <li><kbd>Alt+C</kbd>: Bật / Tắt chế độ Tương phản cao (WCAG AAA)</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

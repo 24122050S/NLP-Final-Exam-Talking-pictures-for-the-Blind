@@ -1,0 +1,100 @@
+{
+  "backend": "heuristic",
+  "judge_model": "heuristic-v1",
+  "judge_subset_size": 4,
+  "seed": 42,
+  "summary": [
+    {
+      "experiment": "b0_tai",
+      "n_total": 4,
+      "n_judged": 4,
+      "entity_precision": 100.0,
+      "entity_recall": 100.0,
+      "entity_f1": 100.0,
+      "year_f1": 100.0,
+      "halluc_rate": 0.0,
+      "visual_faithfulness": 5.0,
+      "historical_factuality": 5.0,
+      "blind_clarity": 5.0,
+      "judge_overall": 5.0
+    }
+  ],
+  "by_doc_type": [
+    {
+      "experiment": "b0_tai",
+      "doc_type": "Picture Book",
+      "n": 2,
+      "entity_f1": 100.0,
+      "halluc_rate": 0.0,
+      "judge_overall": 5.0
+    },
+    {
+      "experiment": "b0_tai",
+      "doc_type": "SGK",
+      "n": 2,
+      "entity_f1": 100.0,
+      "halluc_rate": 0.0,
+      "judge_overall": 5.0
+    }
+  ],
+  "samples": {
+    "b0_tai": [
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page2_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 5,
+          "historical_factuality": 5,
+          "blind_listening_clarity": 5,
+          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
+          "overall": 5.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page7_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 5,
+          "historical_factuality": 5,
+          "blind_listening_clarity": 5,
+          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
+          "overall": 5.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page45_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 5,
+          "historical_factuality": 5,
+          "blind_listening_clarity": 5,
+          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
+          "overall": 5.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page78_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 5,
+          "historical_factuality": 5,
+          "blind_listening_clarity": 5,
+          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
+          "overall": 5.0
+        }
+      }
+    ]
+  }
+}
