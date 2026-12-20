@@ -20,6 +20,10 @@ import os
 import time
 from typing import Any, Callable, Dict, Optional
 
+from modules.tai.app.gemini_vision import (
+    describe_with_gemini_vision,
+    load_env_gemini_key,
+)
 from modules.tai.app.mock_plugins import (
     mock_analyze_text_and_safety,
     mock_check_quality,
@@ -197,10 +201,14 @@ class PluginRegistry:
         speech_rate: float = 1.0,
         page_context: str = "",
         bypass_quality_gate: bool = False,
+        gemini_api_key: str = "",
     ) -> PipelineResult:
         """Execute full 4-stage pipeline: QualityGate -> OCR -> Grounded VLM -> TTS."""
         t_start = time.perf_counter()
         audio_mime = "audio/mpeg" if self.active_plugins["tts"] == "real" else "audio/wav"
+        effective_gemini_key = (gemini_api_key or "").strip() or load_env_gemini_key()
+        use_gemini = bool(effective_gemini_key) and self.active_plugins["caption_vlm"] != "real"
+        effective_mode = "gemini" if use_gemini else self.mode_label
 
         # Stage 1: Quality Gate
         t_q0 = time.perf_counter()
@@ -227,7 +235,7 @@ class PluginRegistry:
             total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
             return PipelineResult(
                 status="quality_rejected",
-                plugin_mode=self.mode_label,
+                plugin_mode=effective_mode,
                 quality=quality_out,
                 ocr=None,
                 caption=None,
@@ -242,20 +250,31 @@ class PluginRegistry:
                 ),
             )
 
-        # Stage 2: OCR & Reading Order (XY-Cut)
-        t_o0 = time.perf_counter()
-        ocr_out = self._ocr_fn(image_bytes, lang=lang)
-        ocr_ms = round((time.perf_counter() - t_o0) * 1000.0, 2)
+        if use_gemini:
+            # Real cloud vision OCR + Captioning via Gemini Vision API
+            ocr_out, caption_out = describe_with_gemini_vision(
+                image_bytes=image_bytes,
+                api_key=effective_gemini_key,
+                mode=mode,
+                page_context=page_context,
+            )
+            ocr_ms = ocr_out.latency_ms
+            caption_ms = caption_out.latency_ms
+        else:
+            # Stage 2: OCR & Reading Order (XY-Cut)
+            t_o0 = time.perf_counter()
+            ocr_out = self._ocr_fn(image_bytes, lang=lang)
+            ocr_ms = round((time.perf_counter() - t_o0) * 1000.0, 2)
 
-        # Stage 3: OCR & Context Grounded VLM Captioning
-        t_c0 = time.perf_counter()
-        caption_out = self._call_caption(
-            image_bytes=image_bytes,
-            mode=mode,
-            ocr_context=ocr_out.ocr_text,
-            page_context=page_context,
-        )
-        caption_ms = round((time.perf_counter() - t_c0) * 1000.0, 2)
+            # Stage 3: OCR & Context Grounded VLM Captioning
+            t_c0 = time.perf_counter()
+            caption_out = self._call_caption(
+                image_bytes=image_bytes,
+                mode=mode,
+                ocr_context=ocr_out.ocr_text,
+                page_context=page_context,
+            )
+            caption_ms = round((time.perf_counter() - t_c0) * 1000.0, 2)
 
         # Stage 4: Assistive Narration Formatter & Edge-TTS
         t_s0 = time.perf_counter()
@@ -271,7 +290,7 @@ class PluginRegistry:
         total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
         return PipelineResult(
             status="ok",
-            plugin_mode=self.mode_label,
+            plugin_mode=effective_mode,
             quality=quality_out,
             ocr=ocr_out,
             caption=caption_out,

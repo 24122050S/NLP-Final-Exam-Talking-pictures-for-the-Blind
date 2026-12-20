@@ -16,10 +16,11 @@ from typing import Any, Dict, List
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
 
+from modules.tai.app.gemini_vision import load_env_gemini_key
 from modules.tai.app.registry import PluginRegistry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -41,8 +42,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class NoCacheStaticFiles(StaticFiles):
+    """Avoid stale JS/CSS in the browser while developing."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+
 if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", NoCacheStaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _registry: PluginRegistry | None = None
 
@@ -104,18 +114,30 @@ async def serve_index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Web UI index.html not found.")
-    return FileResponse(str(index_path))
+    return FileResponse(str(index_path), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/health")
 async def health() -> Dict[str, Any]:
     reg = get_registry()
+    gemini_ready = bool(load_env_gemini_key())
+    mode_display = "gemini" if (gemini_ready and reg.active_plugins["caption_vlm"] != "real") else reg.mode_label
     return {
         "status": "ok",
-        "plugin_mode": reg.mode_label,
+        "plugin_mode": mode_display,
+        "gemini_configured": gemini_ready,
         "use_real_plugins_env": reg.use_real_plugins,
         "active_plugins": reg.active_plugins,
     }
+
+
+@app.get("/api/sample-image/{sample_id}")
+async def sample_image(sample_id: str) -> Response:
+    try:
+        data = _make_demo_sample_image(sample_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Unknown demo sample '{sample_id}'.")
+    return Response(content=data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/demo-samples")
@@ -131,6 +153,7 @@ async def describe_image(
     lang: str = Form("vi"),
     page_context: str = Form(""),
     bypass_quality_gate: bool = Form(False),
+    gemini_api_key: str = Form(""),
 ) -> JSONResponse:
     if mode not in {"concise", "medium", "detailed"}:
         raise HTTPException(status_code=400, detail="mode must be one of: concise, medium, detailed")
@@ -142,14 +165,18 @@ async def describe_image(
         raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
 
     reg = get_registry()
-    result = reg.run_pipeline(
-        image_bytes=image_bytes,
-        mode=mode,
-        lang=lang,
-        speech_rate=speech_rate,
-        page_context=page_context,
-        bypass_quality_gate=bypass_quality_gate,
-    )
+    try:
+        result = reg.run_pipeline(
+            image_bytes=image_bytes,
+            mode=mode,
+            lang=lang,
+            speech_rate=speech_rate,
+            page_context=page_context,
+            bypass_quality_gate=bypass_quality_gate,
+            gemini_api_key=gemini_api_key,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return JSONResponse(content=result.to_dict())
 
 
@@ -159,6 +186,7 @@ async def describe_demo_sample(
     mode: str = Form("medium"),
     speech_rate: float = Form(1.0),
     lang: str = Form("vi"),
+    gemini_api_key: str = Form(""),
 ) -> JSONResponse:
     sample_meta = next((s for s in DEMO_SAMPLES if s["id"] == sample_id), None)
     if sample_meta is None:
@@ -166,13 +194,17 @@ async def describe_demo_sample(
 
     image_bytes = _make_demo_sample_image(sample_id)
     reg = get_registry()
-    result = reg.run_pipeline(
-        image_bytes=image_bytes,
-        mode=mode,
-        lang=lang,
-        speech_rate=speech_rate,
-        page_context=sample_meta["page_context"],
-    )
+    try:
+        result = reg.run_pipeline(
+            image_bytes=image_bytes,
+            mode=mode,
+            lang=lang,
+            speech_rate=speech_rate,
+            page_context=sample_meta["page_context"],
+            gemini_api_key=gemini_api_key,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     payload = result.to_dict()
     payload["sample"] = sample_meta
     return JSONResponse(content=payload)

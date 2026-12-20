@@ -84,7 +84,10 @@ def mock_check_quality(image_bytes: bytes) -> QualityOutput:
         )
 
     w, h = img.size
-    gray = np.asarray(img.convert("L"), dtype=np.float32)
+    # Score sharpness on a bounded size so big phone photos aren't judged unfairly
+    scale = 800.0 / max(w, h)
+    small = img.resize((max(1, int(w * scale)), max(1, int(h * scale)))) if scale < 1 else img
+    gray = np.asarray(small.convert("L"), dtype=np.float32)
     brightness = float(gray.mean())
     contrast = float(gray.std())
 
@@ -110,7 +113,7 @@ def mock_check_quality(image_bytes: bytes) -> QualityOutput:
         issues.append("overexposed")
     if contrast < 10.0:
         issues.append("low_contrast")
-    if blur_score < 18.0:
+    if blur_score < 6.0:
         issues.append("too_blurry")
 
     is_usable = len(issues) == 0

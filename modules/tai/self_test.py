@@ -17,9 +17,12 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
+
+os.environ["DISABLE_GEMINI_VISION"] = "1"
 
 from PIL import Image, ImageDraw
 
@@ -108,7 +111,11 @@ def test_fastapi_endpoints() -> None:
     r_root = client.get("/")
     assert r_root.status_code == 200
     assert "Talking Pictures for the Blind" in r_root.text
-    assert 'aria-live="assertive"' in r_root.text
+    assert 'aria-live="polite"' in r_root.text
+    assert client.get("/static/app.js").status_code == 200
+    r_img = client.get("/api/sample-image/hai_ba_trung_cover")
+    assert r_img.status_code == 200 and r_img.headers["content-type"] == "image/png"
+    assert client.get("/api/sample-image/nope").status_code == 404
 
     r_health = client.get("/api/health")
     assert r_health.status_code == 200

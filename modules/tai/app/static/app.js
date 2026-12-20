@@ -1,244 +1,295 @@
 (() => {
-  const form = document.getElementById("describe-form");
-  const fileInput = document.getElementById("image-input");
-  const previewWrap = document.getElementById("preview-wrap");
-  const previewImg = document.getElementById("image-preview");
-  const rateSlider = document.getElementById("speech-rate");
-  const rateDisplay = document.getElementById("rate-display");
-  const pageContextInput = document.getElementById("page-context");
-  const submitBtn = document.getElementById("submit-btn");
-  const playBtn = document.getElementById("play-btn");
-  const replayBtn = document.getElementById("replay-btn");
-  const browserTtsBtn = document.getElementById("browser-tts-btn");
-  const contrastToggle = document.getElementById("contrast-toggle");
-  const pluginBadge = document.getElementById("plugin-badge");
-  const srAnnouncer = document.getElementById("sr-announcer");
-  const statusBanner = document.getElementById("status-banner");
-  const uncertaintyBanner = document.getElementById("uncertainty-banner");
-  const audioPlayer = document.getElementById("audio-player");
-  const spokenTextEl = document.getElementById("spoken-text");
-  const ocrTextEl = document.getElementById("ocr-text");
-  const spatialHintEl = document.getElementById("spatial-hint");
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    dz: $("dropzone"), dzEmpty: $("dz-empty"), preview: $("preview"), file: $("file-input"),
+    status: $("status"), badge: $("plugin-badge"), describe: $("describe-btn"),
+    rate: $("rate"), rateVal: $("rate-val"), ctx: $("ctx"),
+    play: $("play-btn"), stop: $("stop-btn"), replay: $("replay-btn"), voiceNote: $("voice-note"),
+    spoken: $("spoken"), ocr: $("ocr"), hint: $("hint"),
+    uncertain: $("uncertain"), rejected: $("rejected"), rejectedText: $("rejected-text"), force: $("force-btn"),
+    contrast: $("contrast-btn"), helpBtn: $("help-btn"), help: $("help-dialog"), helpClose: $("help-close"),
+  };
 
-  let lastSpokenText = "";
+  const state = { source: null, busy: false, objectUrl: null, lastResult: null };
 
-  function announce(msg) {
-    srAnnouncer.textContent = "";
-    window.setTimeout(() => {
-      srAnnouncer.textContent = msg;
-    }, 30);
+  /* ---------- tiện ích ---------- */
+  function setStatus(msg, kind = "info") {
+    el.status.textContent = msg;
+    el.status.className = `status status-${kind}`;
   }
+  const getMode = () => (document.querySelector('input[name="mode"]:checked') || {}).value || "medium";
+  const getRate = () => parseFloat(el.rate.value) || 1;
+  const ms = (v) => `${Number(v ?? 0).toFixed(1)} ms`;
 
-  function setStatus(msg, variant = "info") {
-    statusBanner.textContent = msg;
-    statusBanner.className = `banner banner-${variant}`;
-    announce(msg);
-  }
+  /* ---------- Giọng đọc (hợp nhất <audio> và Web Speech) ---------- */
+  const Speaker = (() => {
+    let engine = null;         // "audio" | "speech"
+    let audio = null;
+    let chunks = [], idx = 0, state_ = "idle", text = "";
+    const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+    let viVoice = null;
 
-  function selectedMode() {
-    const checked = document.querySelector('input[name="mode"]:checked');
-    return checked ? checked.value : "medium";
-  }
-
-  function speakWithBrowserFallback(text) {
-    if (!("speechSynthesis" in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "vi-VN";
-    utter.rate = parseFloat(rateSlider.value) || 1.0;
-    window.speechSynthesis.speak(utter);
-  }
-
-  async function checkHealth() {
-    try {
-      const res = await fetch("/api/health");
-      const data = await res.json();
-      pluginBadge.textContent = `Plugin Mode: ${data.plugin_mode.toUpperCase()}`;
-    } catch {
-      pluginBadge.textContent = "Mất kết nối API";
+    function pickVoice() {
+      if (!synth) return;
+      const vs = synth.getVoices();
+      viVoice = vs.find((v) => /^vi/i.test(v.lang)) || null;
     }
-  }
+    if (synth) { pickVoice(); synth.addEventListener?.("voiceschanged", pickVoice); }
 
-  function renderResult(data) {
-    const speech = data.speech || {};
-    const ocr = data.ocr || null;
-    const caption = data.caption || null;
-    const latency = data.latency || {};
+    function splitText(t) {
+      const parts = t.match(/[^.!?。\n]+[.!?。]?/g) || [t];
+      const out = [];
+      parts.forEach((p) => {
+        p = p.trim();
+        while (p.length > 180) {
+          let cut = p.lastIndexOf(",", 180); if (cut < 60) cut = p.lastIndexOf(" ", 180);
+          if (cut < 1) cut = 180;
+          out.push(p.slice(0, cut + 1).trim()); p = p.slice(cut + 1).trim();
+        }
+        if (p) out.push(p);
+      });
+      return out;
+    }
 
-    lastSpokenText = speech.spoken_text || "";
-    spokenTextEl.textContent = lastSpokenText || "—";
-    ocrTextEl.textContent = ocr && ocr.ocr_text ? ocr.ocr_text : "Không phát hiện chữ trong hình.";
-    spatialHintEl.textContent =
-      ocr && ocr.spatial_hint ? `Bố cục: ${ocr.spatial_hint}` : "";
+    function setState(s) {
+      state_ = s;
+      el.play.textContent = s === "playing" ? "⏸ Tạm dừng" : s === "paused" ? "▶ Tiếp tục" : "▶ Phát";
+      el.stop.disabled = s === "idle" || !engine;
+    }
 
-    if (data.status === "quality_rejected") {
-      setStatus(`Ảnh chưa đạt chuẩn: ${data.quality.guidance_text}`, "error");
-      uncertaintyBanner.classList.add("hidden");
-    } else {
-      setStatus(
-        `Hoàn tất mô tả (${data.plugin_mode.toUpperCase()}) trong ${latency.total_e2e_ms ?? 0} ms.`,
-        "info"
-      );
-      if (caption && caption.is_uncertain) {
-        uncertaintyBanner.classList.remove("hidden");
+    function speakNext(myToken) {
+      if (myToken !== token) return;
+      if (idx >= chunks.length) { setState("idle"); return; }
+      const u = new SpeechSynthesisUtterance(chunks[idx]);
+      u.lang = "vi-VN"; if (viVoice) u.voice = viVoice;
+      u.rate = getRate();
+      u.onend = () => { if (myToken === token) { idx += 1; speakNext(myToken); } };
+      u.onerror = (e) => { if (myToken === token && e.error !== "canceled" && e.error !== "interrupted") { setState("idle"); setStatus("Trình duyệt không đọc được giọng nói. Hãy thử Chrome/Edge.", "err"); } };
+      synth.speak(u);
+    }
+
+    let token = 0;
+    function stopAll() {
+      token += 1;
+      if (audio) { audio.pause(); audio.currentTime = 0; }
+      if (synth) synth.cancel();
+      setState("idle");
+    }
+
+    function load(result) {
+      stopAll();
+      text = (result.speech && result.speech.spoken_text) || "";
+      const b64 = result.speech && result.speech.audio_base64;
+      const mime = result.audio_mime_type || "audio/mpeg";
+      const realTts = b64 && mime === "audio/mpeg";   // Edge-TTS thật
+      if (realTts) {
+        engine = "audio";
+        audio = new Audio(`data:${mime};base64,${b64}`);
+        audio.onended = () => setState("idle");
+        el.voiceNote.textContent = "Giọng đọc: Edge-TTS tiếng Việt.";
+      } else if (synth && text) {
+        engine = "speech"; audio = null;
+        el.voiceNote.textContent = viVoice
+          ? `Giọng đọc: ${viVoice.name} (trình duyệt).`
+          : "Trình duyệt chưa cài giọng tiếng Việt nên có thể đọc sai dấu. Hãy dùng Microsoft Edge (có sẵn giọng Hoài My/Nam Minh).";
       } else {
-        uncertaintyBanner.classList.add("hidden");
+        engine = null;
+        el.voiceNote.textContent = "Trình duyệt không hỗ trợ đọc giọng nói.";
+      }
+      const ok = !!engine && !!text;
+      el.play.disabled = el.replay.disabled = !ok;
+      setState("idle");
+    }
+
+    function start() {
+      if (!engine) return;
+      stopAll();
+      if (engine === "audio") {
+        audio.playbackRate = getRate();
+        audio.play().then(() => setState("playing")).catch(() => setStatus("Nhấn nút Phát để nghe.", "info"));
+      } else {
+        chunks = splitText(text); idx = 0; token += 1;
+        setState("playing"); speakNext(token);
       }
     }
-
-    document.getElementById("lat-qg").textContent = `${latency.quality_ms ?? 0} ms`;
-    document.getElementById("lat-ocr").textContent = `${latency.ocr_ms ?? 0} ms`;
-    document.getElementById("lat-vlm").textContent = `${latency.caption_ms ?? 0} ms`;
-    document.getElementById("lat-tts").textContent = `${latency.tts_ms ?? 0} ms`;
-    document.getElementById("lat-total").textContent = `${latency.total_e2e_ms ?? 0} ms`;
-
-    if (speech.audio_base64) {
-      const mime = data.audio_mime_type || "audio/mpeg";
-      audioPlayer.src = `data:${mime};base64,${speech.audio_base64}`;
-      audioPlayer.playbackRate = parseFloat(rateSlider.value) || 1.0;
-      playBtn.disabled = false;
-      replayBtn.disabled = false;
-      audioPlayer.play().catch(() => {});
+    function toggle() {
+      if (!engine) return;
+      if (state_ === "idle") return start();
+      if (state_ === "playing") {
+        engine === "audio" ? audio.pause() : synth.pause(); setState("paused");
+      } else {
+        engine === "audio" ? audio.play() : synth.resume(); setState("playing");
+      }
     }
+    return { load, start, toggle, stop: stopAll, get state() { return state_; } };
+  })();
 
-    if ("speechSynthesis" in window && lastSpokenText) {
-      browserTtsBtn.classList.remove("hidden");
+  /* ---------- Chọn nguồn ảnh ---------- */
+  function showPreview(url) {
+    el.preview.src = url;
+    el.preview.classList.remove("hidden");
+    el.dzEmpty.classList.add("hidden");
+  }
+  function setSource(src, previewUrl, label) {
+    state.source = src;
+    showPreview(previewUrl);
+    el.describe.disabled = false;
+    hideBanners();
+    setStatus(`Đã chọn: ${label}. Nhấn “Mô tả & đọc cho tôi nghe”.`, "info");
+  }
+  function hideBanners() {
+    el.uncertain.classList.add("hidden");
+    el.rejected.classList.add("hidden");
+  }
+  function pickFile(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+      setStatus("Tệp không phải ảnh PNG/JPG/WEBP. Vui lòng chọn lại.", "err"); return;
     }
-
-    // Announce spoken text for screen readers
-    if (lastSpokenText) {
-      announce(lastSpokenText);
-    }
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    state.objectUrl = URL.createObjectURL(file);
+    setSource({ type: "file", file }, state.objectUrl, file.name);
   }
 
-  fileInput.addEventListener("change", () => {
-    const file = fileInput.files[0];
-    if (!file) {
-      previewWrap.classList.add("hidden");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    previewImg.src = url;
-    previewWrap.classList.remove("hidden");
-    setStatus(`Đã chọn tệp ${file.name}. Nhấn Alt+Enter để phân tích.`);
-  });
+  el.dz.addEventListener("click", () => el.file.click());
+  el.dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.file.click(); } });
+  el.file.addEventListener("change", () => { pickFile(el.file.files[0]); el.file.value = ""; });
+  ["dragenter", "dragover"].forEach((t) => el.dz.addEventListener(t, (e) => { e.preventDefault(); el.dz.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((t) => el.dz.addEventListener(t, (e) => { e.preventDefault(); el.dz.classList.remove("drag"); }));
+  el.dz.addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
 
-  rateSlider.addEventListener("input", () => {
-    const val = parseFloat(rateSlider.value).toFixed(1);
-    rateDisplay.textContent = `${val}x`;
-    rateSlider.setAttribute("aria-valuenow", val);
-    audioPlayer.playbackRate = parseFloat(val);
-  });
+  document.querySelectorAll("[data-sample]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const id = b.dataset.sample;
+      setSource({ type: "sample", id }, `/api/sample-image/${id}?t=${Date.now()}`, b.textContent.trim());
+      run();
+    })
+  );
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const file = fileInput.files[0];
-    if (!file) {
-      setStatus("Vui lòng chọn một tệp ảnh minh họa hoặc nhấn vào nút ảnh mẫu.", "error");
-      fileInput.focus();
-      return;
-    }
+  /* ---------- Gọi API ---------- */
+  async function run(force = false) {
+    if (state.busy || !state.source) return;
+    state.busy = true;
+    el.describe.disabled = true;
+    Speaker.stop();
+    hideBanners();
+    setStatus("Đang phân tích ảnh, nhận diện chữ và tạo mô tả…", "busy");
 
     const fd = new FormData();
-    fd.append("file", file);
-    fd.append("mode", selectedMode());
-    fd.append("speech_rate", rateSlider.value);
+    fd.append("mode", getMode());
+    fd.append("speech_rate", String(getRate()));
     fd.append("lang", "vi");
-    fd.append("page_context", pageContextInput.value.trim());
+    fd.append("page_context", el.ctx.value.trim());
+    fd.append("bypass_quality_gate", force ? "true" : "false");
 
-    submitBtn.disabled = true;
-    setStatus("Đang phân tích chất lượng ảnh, nhận diện chữ và tạo mô tả...");
+    let url;
+    if (state.source.type === "file") { fd.append("file", state.source.file); url = "/api/describe"; }
+    else { url = `/api/describe-sample/${state.source.id}`; }
+
     try {
-      const res = await fetch("/api/describe", { method: "POST", body: fd });
+      const res = await fetch(url, { method: "POST", body: fd });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error(err.detail || "Lỗi máy chủ");
+        let detail = res.statusText;
+        try { detail = (await res.json()).detail || detail; } catch (_) {}
+        throw new Error(detail);
       }
-      renderResult(await res.json());
+      render(await res.json());
     } catch (err) {
-      setStatus(`Lỗi xử lý: ${err.message}`, "error");
+      setStatus(`Lỗi: ${err.message}. Kiểm tra server còn chạy không.`, "err");
     } finally {
-      submitBtn.disabled = false;
+      state.busy = false;
+      el.describe.disabled = !state.source;
     }
-  });
+  }
 
-  document.querySelectorAll(".sample-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const sampleId = btn.dataset.sample;
-      const fd = new FormData();
-      fd.append("mode", selectedMode());
-      fd.append("speech_rate", rateSlider.value);
-      fd.append("lang", "vi");
+  function render(d) {
+    state.lastResult = d;
+    const lat = d.latency || {};
+    $("l-q").textContent = ms(lat.quality_ms); $("l-o").textContent = ms(lat.ocr_ms);
+    $("l-c").textContent = ms(lat.caption_ms); $("l-t").textContent = ms(lat.tts_ms);
+    $("l-all").textContent = ms(lat.total_e2e_ms);
 
-      submitBtn.disabled = true;
-      setStatus("Đang chạy thử nghiệm trên mẫu sách Lịch sử Việt Nam...");
-      try {
-        const res = await fetch(`/api/describe-sample/${sampleId}`, {
-          method: "POST",
-          body: fd,
-        });
-        if (!res.ok) throw new Error(res.statusText);
-        renderResult(await res.json());
-      } catch (err) {
-        setStatus(`Lỗi chạy mẫu: ${err.message}`, "error");
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
-  });
+    el.spoken.textContent = (d.speech && d.speech.spoken_text) || "—";
+    el.ocr.textContent = d.ocr && d.ocr.ocr_text ? d.ocr.ocr_text : "Không có chữ trong hình.";
+    el.hint.textContent = d.ocr && d.ocr.spatial_hint ? `Bố cục: ${d.ocr.spatial_hint}` : "";
 
-  playBtn.addEventListener("click", () => {
-    if (audioPlayer.paused) {
-      audioPlayer.play().catch(() => {});
+    if (d.status === "quality_rejected") {
+      el.rejectedText.textContent = d.quality.guidance_text;
+      el.rejected.classList.remove("hidden");
+      setStatus("Ảnh chưa đạt chất lượng. Bạn có thể chụp lại hoặc chọn “Vẫn tiếp tục”.", "err");
     } else {
-      audioPlayer.pause();
+      if (d.caption && d.caption.is_uncertain) el.uncertain.classList.remove("hidden");
+      setStatus(`Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Đang đọc…`, "ok");
     }
-  });
+    Speaker.load(d);
+    Speaker.start();
+  }
 
-  replayBtn.addEventListener("click", () => {
-    audioPlayer.currentTime = 0;
-    audioPlayer.play().catch(() => {});
-  });
+  /* ---------- Nút & điều khiển ---------- */
+  el.describe.addEventListener("click", () => run(false));
+  el.force.addEventListener("click", () => run(true));
+  el.play.addEventListener("click", () => Speaker.toggle());
+  el.stop.addEventListener("click", () => Speaker.stop());
+  el.replay.addEventListener("click", () => Speaker.start());
 
-  browserTtsBtn.addEventListener("click", () => {
-    speakWithBrowserFallback(lastSpokenText);
+  el.rate.addEventListener("input", () => {
+    el.rateVal.textContent = `${getRate().toFixed(1)}×`;
   });
+  // đổi tốc độ → áp dụng ở lần đọc kế tiếp (đọc lại ngay nếu đang đọc)
+  el.rate.addEventListener("change", () => { if (Speaker.state === "playing") Speaker.start(); });
 
-  contrastToggle.addEventListener("click", () => {
-    const enabled = document.body.classList.toggle("high-contrast");
-    contrastToggle.setAttribute("aria-pressed", String(enabled));
-    announce(enabled ? "Đã bật chế độ tương phản cao" : "Đã tắt chế độ tương phản cao");
-  });
+  // đổi mức độ chi tiết → tự mô tả lại ảnh hiện tại nếu đã có kết quả
+  document.querySelectorAll('input[name="mode"]').forEach((r) =>
+    r.addEventListener("change", () => { if (state.lastResult && state.source) run(); })
+  );
 
-  // Global keyboard shortcuts for blind & low-vision users
+  /* ---------- Tương phản cao & Trợ giúp ---------- */
+  function toggleContrast() {
+    const on = document.body.classList.toggle("hc");
+    el.contrast.setAttribute("aria-pressed", String(on));
+    try { localStorage.setItem("hc", on ? "1" : "0"); } catch (_) {}
+  }
+  el.contrast.addEventListener("click", toggleContrast);
+  try { if (localStorage.getItem("hc") === "1") toggleContrast(); } catch (_) {}
+
+  const openHelp = () => { if (!el.help.open) (el.help.showModal ? el.help.showModal() : el.help.setAttribute("open", "")); };
+  const closeHelp = () => { el.help.close ? el.help.close() : el.help.removeAttribute("open"); };
+  el.helpBtn.addEventListener("click", openHelp);
+  el.helpClose.addEventListener("click", closeHelp);
+
+  /* ---------- Phím tắt (không dùng Alt để khỏi đụng trình duyệt) ---------- */
   document.addEventListener("keydown", (e) => {
-    if (!e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (key === "u") {
-      e.preventDefault();
-      fileInput.click();
-    } else if (key === "enter") {
-      e.preventDefault();
-      form.requestSubmit();
-    } else if (key === "p" && !playBtn.disabled) {
-      e.preventDefault();
-      playBtn.click();
-    } else if (key === "r" && !replayBtn.disabled) {
-      e.preventDefault();
-      replayBtn.click();
-    } else if (key === "c") {
-      e.preventDefault();
-      contrastToggle.click();
-    } else if (key === "1" || key === "2" || key === "3") {
-      e.preventDefault();
-      const map = { "1": "concise", "2": "medium", "3": "detailed" };
-      const radio = document.querySelector(`input[name="mode"][value="${map[key]}"]`);
-      if (radio) {
-        radio.checked = true;
-        announce(`Đã chọn chế độ nghe ${map[key]}`);
-      }
-    }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target;
+    const typing = t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t.type === "text" || t.type === "password")));
+    if (typing || el.help.open) return;
+    const k = e.key.toLowerCase();
+    const act = {
+      u: () => el.file.click(),
+      d: () => !el.describe.disabled && run(false),
+      p: () => !el.play.disabled && Speaker.toggle(),
+      s: () => Speaker.stop(),
+      r: () => !el.replay.disabled && Speaker.start(),
+      c: toggleContrast,
+      "?": openHelp,
+      "1": () => pickMode("concise"), "2": () => pickMode("medium"), "3": () => pickMode("detailed"),
+    }[k];
+    if (act) { e.preventDefault(); act(); }
   });
+  function pickMode(v) {
+    const r = document.querySelector(`input[name="mode"][value="${v}"]`);
+    if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }
+  }
 
-  checkHealth();
+  /* ---------- Khởi động ---------- */
+  fetch("/api/health").then((r) => r.json()).then((h) => {
+    const m = String(h.plugin_mode || "mock").toLowerCase();
+    el.badge.textContent = m === "gemini"
+      ? "Plugin: GEMINI (AI thật)"
+      : m === "real"
+      ? "Plugin: REAL (VLM nhóm)"
+      : `Plugin: ${m.toUpperCase()}`;
+  }).catch(() => { el.badge.textContent = "Mất kết nối API"; setStatus("Không kết nối được server.", "err"); });
+  window.addEventListener("beforeunload", () => Speaker.stop());
 })();
