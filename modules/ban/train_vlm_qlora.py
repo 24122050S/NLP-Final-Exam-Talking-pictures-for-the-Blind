@@ -133,6 +133,7 @@ def train_qwen_qlora(
     max_image_side: int,
     eval_every: int,
     seed: int,
+    checkpoint_every: int = 0,
 ) -> Dict[str, Any]:
     """QLoRA 4-bit training loop for Qwen2.5-VL-3B-Instruct / Qwen2-VL-2B-Instruct."""
     import torch
@@ -252,10 +253,48 @@ def train_qwen_qlora(
     global_step = 0
     t_start = time.perf_counter()
 
+    # Keep the latest optimizer state separate from the best validation adapter.
+    checkpoint = output_dir / "resume.pt"
+    config = (backbone, model_id, epochs, lr, grad_accum, lora_r, lora_alpha,
+              max_target_tokens, max_image_side, eval_every, seed,
+              [it["sample_id"] for it in train_items], [it["sample_id"] for it in val_items])
+    trainable = {k: v for k, v in model.named_parameters() if v.requires_grad}
+    start_epoch, offset = 1, 0
+    if checkpoint_every and checkpoint.exists():
+        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        if state["config"] != config or state["weights"].keys() != trainable.keys():
+            raise ValueError("Checkpoint does not match this Qwen run")
+        with torch.no_grad():
+            for name, param in trainable.items():
+                param.copy_(state["weights"][name])
+        optimizer.load_state_dict(state["optimizer"])
+        scheduler.load_state_dict(state["scheduler"])
+        history = state["history"]
+        best_val_loss = state["best"]
+        global_step = state["step"]
+        start_epoch, offset = state["epoch"], state["offset"]
+        t_start -= state["elapsed"]
+        random.setstate(state["python_rng"])
+        torch.set_rng_state(state["cpu_rng"])
+        torch.cuda.set_rng_state_all(state["cuda_rng"])
+        del state
+        print(f"[RESUME] {backbone} step {global_step}, epoch {start_epoch}, offset {offset}")
+
+    def save_progress(epoch: int, consumed: int) -> None:
+        tmp = checkpoint.with_suffix(".tmp")
+        torch.save({
+            "config": config, "weights": trainable, "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(), "history": history, "best": best_val_loss,
+            "epoch": epoch, "offset": consumed, "step": global_step,
+            "elapsed": time.perf_counter() - t_start, "python_rng": random.getstate(),
+            "cpu_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all(),
+        }, tmp)
+        tmp.replace(checkpoint)
+
     model.train()
     optimizer.zero_grad()
 
-    for ep in range(1, epochs + 1):
+    for ep in range(start_epoch, epochs + 1):
         rng = random.Random(seed + ep)
         shuffled = list(train_items)
         rng.shuffle(shuffled)
@@ -263,6 +302,8 @@ def train_qwen_qlora(
         micro_count = 0
 
         for idx, item in enumerate(shuffled, start=1):
+            if ep == start_epoch and idx <= offset:
+                continue
             batch = {k: v.to(device) for k, v in encode_sample(item).items()}
             with torch.amp.autocast("cuda", dtype=compute_dtype):
                 out = model(**batch)
@@ -304,6 +345,9 @@ def train_qwen_qlora(
                         json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8"
                     )
 
+                if checkpoint_every and global_step % checkpoint_every == 0:
+                    save_progress(ep, idx)
+
         if val_items:
             v_loss = evaluate_val()
             history["val_steps"].append({"epoch": ep, "step": global_step, "val_loss": v_loss})
@@ -315,6 +359,8 @@ def train_qwen_qlora(
         else:
             model.save_pretrained(output_dir)
             processor.save_pretrained(output_dir)
+        if checkpoint_every:
+            save_progress(ep + 1, 0)
 
     history["best_val_loss"] = None if best_val_loss == float("inf") else best_val_loss
     history["elapsed_minutes"] = round((time.perf_counter() - t_start) / 60.0, 2)
@@ -537,6 +583,8 @@ def main() -> None:
     parser.add_argument("--max-val-samples", type=int, default=None)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dry-run", action="store_true", help="Verify dataset & prompts without loading GPU weights.")
+    parser.add_argument("--checkpoint-every", type=int, default=0,
+                        help="Save and resume Qwen training every N optimizer steps (0 disables).")
     args = parser.parse_args()
 
     set_seed(args.seed)
@@ -572,6 +620,7 @@ def main() -> None:
     model_id = args.model_id or BACKBONE_DEFAULT_IDS[args.backbone]
     args.output_dir.mkdir(parents=True, exist_ok=True)
     run_cfg = vars(args).copy()
+    run_cfg.pop("checkpoint_every")
     run_cfg["manifest"] = str(args.manifest) if args.manifest else "auto"
     run_cfg["ocr_cache"] = str(args.ocr_cache)
     run_cfg["output_dir"] = str(args.output_dir)
@@ -596,6 +645,7 @@ def main() -> None:
             max_image_side=args.max_image_side,
             eval_every=args.eval_every,
             seed=args.seed,
+            checkpoint_every=args.checkpoint_every,
         )
     else:
         history = train_vintern_lora(

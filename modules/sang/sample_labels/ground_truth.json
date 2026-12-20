@@ -1,0 +1,272 @@
+[
+  {
+    "id": "vi_sample_01",
+    "image": "vi_med_01.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "clear",
+    "lang": "vi",
+    "ground_truth": "PARACETAMOL 500mg Giảm đau hạ sốt Uống 1 viên sau ăn"
+  },
+  {
+    "id": "vi_sample_02",
+    "image": "vi_med_02.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "clear",
+    "lang": "vi",
+    "ground_truth": "VITAMIN C 1000mg Tăng cường đề kháng HSD: 08/2028"
+  },
+  {
+    "id": "vi_sample_03",
+    "image": "vi_med_03.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "tilted",
+    "lang": "vi",
+    "ground_truth": "THUỐC NHỎ MẮT Natri Clorid 0.9% Dùng trong 15 ngày"
+  },
+  {
+    "id": "vi_sample_04",
+    "image": "vi_med_04.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "low_light",
+    "lang": "vi",
+    "ground_truth": "SIRO HO BỔ PHẾ Ngày uống 2 lần Mỗi lần 10ml"
+  },
+  {
+    "id": "vi_sample_05",
+    "image": "vi_med_05.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "clear",
+    "lang": "vi",
+    "ground_truth": "ORESOL BÙ NƯỚC Pha 1 gói với 200ml Nước đun sôi để nguội"
+  },
+  {
+    "id": "vi_sample_06",
+    "image": "vi_drink_06.png",
+    "source": "synthetic_vi_label",
+    "category": "beverage",
+    "condition": "tilted",
+    "lang": "vi",
+    "ground_truth": "NƯỚC KHOÁNG THIÊN NHIÊN Thể tích thực: 500ml NSX: 10/2026"
+  },
+  {
+    "id": "vi_sample_07",
+    "image": "vi_food_07.png",
+    "source": "synthetic_vi_label",
+    "category": "food",
+    "condition": "clear",
+    "lang": "vi",
+    "ground_truth": "SỮA TƯƠI TIỆT TRÙNG Ít đường 180ml HSD: 12/2027"
+  },
+  {
+    "id": "vi_sample_08",
+    "image": "vi_sign_08.png",
+    "source": "synthetic_vi_label",
+    "category": "sign",
+    "condition": "clear",
+    "lang": "vi",
+    "ground_truth": "LỐI THOÁT HIỂM Cấm để vật cản"
+  },
+  {
+    "id": "vi_sample_09",
+    "image": "vi_sign_09.png",
+    "source": "synthetic_vi_label",
+    "category": "sign",
+    "condition": "low_light",
+    "lang": "vi",
+    "ground_truth": "NHÀ VỆ SINH Tầng 2 bên phải"
+  },
+  {
+    "id": "vi_sample_10",
+    "image": "vi_med_10.png",
+    "source": "synthetic_vi_label",
+    "category": "medicine",
+    "condition": "tilted",
+    "lang": "vi",
+    "ground_truth": "MEN VI SINH TIÊU HÓA Uống trước bữa ăn Bảo quản nơi khô ráo"
+  },
+  {
+    "id": "textvqa_01",
+    "image": "hf_textvqa_01_0054c913.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Belt, Headphones",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "MIA NOKIA"
+  },
+  {
+    "id": "textvqa_02",
+    "image": "hf_textvqa_02_005635e1.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Vehicle, Helicopter",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "GOELANI LAPE EC-AGG EC AGG"
+  },
+  {
+    "id": "textvqa_03",
+    "image": "hf_textvqa_03_00685bc4.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Vehicle, Tower",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "Vingin SONOOOOL VH-VXU Copyright Simon Clancy RWY34.COM"
+  },
+  {
+    "id": "textvqa_04",
+    "image": "hf_textvqa_04_015c537f.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Vehicle, Airplane",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "AIRFRANCE CCM IRFRANCE"
+  },
+  {
+    "id": "textvqa_05",
+    "image": "hf_textvqa_05_03202990.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Person, Vehicle",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "A ADX Hooa MEDA"
+  },
+  {
+    "id": "textvqa_06",
+    "image": "hf_textvqa_06_0393c9d7.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Vehicle, Boat",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "WP AF7281FW"
+  },
+  {
+    "id": "textvqa_07",
+    "image": "hf_textvqa_07_03e38d16.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Bus, Ambulance",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "POLITIH STTY Brill"
+  },
+  {
+    "id": "textvqa_08",
+    "image": "hf_textvqa_08_0492ee5a.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Person, Vehicle",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "E.PDHV neeng.com"
+  },
+  {
+    "id": "textvqa_09",
+    "image": "hf_textvqa_09_04dfad38.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Land vehicle, Vehicle",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "AA EMERGENCY STOP, PULL"
+  },
+  {
+    "id": "textvqa_10",
+    "image": "hf_textvqa_10_05a4fa87.jpg",
+    "source": "lmms-lab-encoder/textvqa",
+    "category": "Vehicle, Rocket",
+    "condition": "real_scene",
+    "lang": "en",
+    "ground_truth": "Biman LSG SkyChefs 10-30 2 PI"
+  },
+  {
+    "id": "cord_01",
+    "image": "hf_receipt_01.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "1Viet Hilk Coffee 25.000 thot +y S.ototal 25.000 Jotal 25.000 CASH 30.000 Kenbalian 5.000"
+  },
+  {
+    "id": "cord_02",
+    "image": "hf_receipt_02.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "2 SAM DA SOO MINERAL WATER 32,000 TOTAL 32,000 CASH 42.000 CHANGE 10,000"
+  },
+  {
+    "id": "cord_03",
+    "image": "hf_receipt_03.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "ES CHOCO GREEN TEA 13.000 Subtotal 13.000 PPN10% 1.300 Total 14.300 Tunai 100.000 Kembali 85.700"
+  },
+  {
+    "id": "cord_04",
+    "image": "hf_receipt_04.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "Doroes Dhrepes Rutella Cheese 27. Suuiutals 27 FBis 2,727 Totala 19 Daepesd Ldsila 50.001 Chanye: 20,001"
+  },
+  {
+    "id": "cord_05",
+    "image": "hf_receipt_05.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "1 KOPI SUSU 17.500 +DINGIN 1KOPI SUSU 17.500 +DINGIN 1 NASI GORENG 22.500 +SPESTAL 1 BAKPIA KACANG H 4.000 Subtotal 61.500 Total 61.500 CASH 70.000 Kembalian 8.500"
+  },
+  {
+    "id": "cord_06",
+    "image": "hf_receipt_06.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "1 Gado-Gado 29090 SUBTOTAL 29090 PB1 10% 2909 TOTAL 32,000 CASH 100,000 Change 68,000"
+  },
+  {
+    "id": "cord_07",
+    "image": "hf_receipt_07.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "Toblerone BanCheese 28182 Roast Beet Crepes 15455 SubTotal: 43637 PB1: 4364 Total; 49,001 cash: 10000 Change: 51,999"
+  },
+  {
+    "id": "cord_08",
+    "image": "hf_receipt_08.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "TreadLEfe 9,500 1 Chcezenania 1 Mamamia 12,500 SUBTOTAL 22,000 DUE 22,000 CASH 52,000 CHANGE 30,000 TOTAL QTY2ITEM 2PCS"
+  },
+  {
+    "id": "cord_09",
+    "image": "hf_receipt_09.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "30,000 1X M-Ice Cream Mi1k Te @30,000 Fr Konjac 70% Less Ice PB1: 0 Subtotal: 30,000 30,000 Total: DEBIT: 30,000 CHANGE: 0"
+  },
+  {
+    "id": "cord_10",
+    "image": "hf_receipt_10.jpg",
+    "source": "mychen76/receipt_cord_ocr_v2",
+    "category": "receipt",
+    "condition": "real_receipt",
+    "lang": "en",
+    "ground_truth": "2 Ayam Bakar 55.000 P Niasi-Putih 20.000 1 Nila Bakar/foreng 27,500 Sop Gurane 87.000 1 Teh Poci 25.000 SUBTOTAL 214.500 12.870 Serviee 22,737 Pajak Restoran 250.107 TOTAL"
+  }
+]
