@@ -16,7 +16,6 @@
         <p class="subtitle">Nghe mô tả hình minh họa Sách tranh &amp; SGK Lịch sử Việt Nam</p>
       </div>
       <div class="topbar-actions">
-        <span id="plugin-badge" class="badge" title="Chế độ plugin">Đang kết nối…</span>
         <button id="contrast-btn" type="button" class="btn btn-ghost" aria-pressed="false">◐ Tương phản cao</button>
         <button id="help-btn" type="button" class="btn btn-ghost" aria-haspopup="dialog">⌨ Phím tắt</button>
       </div>
@@ -59,14 +58,9 @@
         <input id="rate" type="range" min="0.8" max="1.5" step="0.1" value="1.0" />
       </div>
 
-      <div class="action-pair">
-        <button id="describe-btn" type="button" class="btn btn-primary btn-xl" disabled>
-          📝 Mô tả ảnh
-        </button>
-        <button id="read-btn" type="button" class="btn btn-outline btn-xl" disabled>
-          🔊 Đọc mô tả
-        </button>
-      </div>
+      <button id="read-btn" type="button" class="btn btn-primary btn-xl" disabled>
+        🔊 Đọc mô tả
+      </button>
     </section>
 
     <!-- ============ CỘT PHẢI: KẾT QUẢ ============ -->
@@ -83,7 +77,6 @@
 
       <div class="player" role="group" aria-label="Điều khiển giọng đọc">
         <button id="play-btn" type="button" class="btn btn-primary" disabled>▶ Phát</button>
-        <button id="stop-btn" type="button" class="btn btn-outline" disabled>■ Dừng</button>
         <button id="replay-btn" type="button" class="btn btn-outline" disabled>↺ Đọc lại</button>
       </div>
 
@@ -116,9 +109,8 @@
     <p class="muted small">Chỉ hoạt động khi bạn không đang gõ trong ô nhập chữ.</p>
     <table class="keys">
       <tr><td><kbd>U</kbd></td><td>Chọn ảnh</td></tr>
-      <tr><td><kbd>D</kbd></td><td>Mô tả ảnh</td></tr>
-      <tr><td><kbd>P</kbd></td><td>Đọc / Tạm dừng</td></tr>
-      <tr><td><kbd>S</kbd></td><td>Dừng</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Đọc mô tả</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Phát / Tạm dừng</td></tr>
       <tr><td><kbd>R</kbd></td><td>Đọc lại</td></tr>
       <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Ngắn gọn / Trung bình / Chi tiết</td></tr>
       <tr><td><kbd>C</kbd></td><td>Bật/tắt tương phản cao</td></tr>
@@ -127,6 +119,6 @@
     <button id="help-close" type="button" class="btn btn-primary">Đóng</button>
   </dialog>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

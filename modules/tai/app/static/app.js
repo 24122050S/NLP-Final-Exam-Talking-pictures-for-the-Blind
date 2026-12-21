@@ -3,9 +3,9 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     dz: $("dropzone"), dzEmpty: $("dz-empty"), preview: $("preview"), file: $("file-input"),
-    status: $("status"), badge: $("plugin-badge"), describe: $("describe-btn"), read: $("read-btn"),
+    status: $("status"), read: $("read-btn"),
     rate: $("rate"), rateVal: $("rate-val"),
-    play: $("play-btn"), stop: $("stop-btn"), replay: $("replay-btn"),
+    play: $("play-btn"), replay: $("replay-btn"),
     spoken: $("spoken"), ocr: $("ocr"), hint: $("hint"),
     uncertain: $("uncertain"), rejected: $("rejected"), rejectedText: $("rejected-text"), force: $("force-btn"),
     contrast: $("contrast-btn"), helpBtn: $("help-btn"), help: $("help-dialog"), helpClose: $("help-close"),
@@ -27,13 +27,19 @@
     let engine = null;         // "audio" | "speech"
     let audio = null;
     let chunks = [], idx = 0, state_ = "idle", text = "";
+    let activeUtterance = null;
+    let startTimer = null;
+    let keepAliveTimer = null;
     const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
     let viVoice = null;
 
     function pickVoice() {
       if (!synth) return;
       const vs = synth.getVoices();
-      viVoice = vs.find((v) => /^vi/i.test(v.lang)) || null;
+      // Prefer local/non-network Vietnamese voice if available, otherwise any vi voice
+      viVoice = vs.find((v) => /^vi/i.test(v.lang) && v.localService)
+        || vs.find((v) => /^vi/i.test(v.lang))
+        || null;
     }
     if (synth) { pickVoice(); synth.addEventListener?.("voiceschanged", pickVoice); }
 
@@ -42,9 +48,9 @@
       const out = [];
       parts.forEach((p) => {
         p = p.trim();
-        while (p.length > 180) {
-          let cut = p.lastIndexOf(",", 180); if (cut < 60) cut = p.lastIndexOf(" ", 180);
-          if (cut < 1) cut = 180;
+        while (p.length > 160) {
+          let cut = p.lastIndexOf(",", 160); if (cut < 50) cut = p.lastIndexOf(" ", 160);
+          if (cut < 1) cut = 160;
           out.push(p.slice(0, cut + 1).trim()); p = p.slice(cut + 1).trim();
         }
         if (p) out.push(p);
@@ -52,26 +58,58 @@
       return out;
     }
 
+    function clearTimers() {
+      if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+      if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; }
+    }
+
     function setState(s) {
       state_ = s;
       el.play.textContent = s === "playing" ? "⏸ Tạm dừng" : s === "paused" ? "▶ Tiếp tục" : "▶ Phát";
-      el.stop.disabled = s === "idle" || !engine;
+      if (s !== "playing" && keepAliveTimer) {
+        clearInterval(keepAliveTimer);
+        keepAliveTimer = null;
+      }
     }
 
-    function speakNext(myToken) {
+    function speakNext(myToken, retryCount = 0) {
       if (myToken !== token) return;
-      if (idx >= chunks.length) { setState("idle"); return; }
+      if (idx >= chunks.length) { activeUtterance = null; setState("idle"); return; }
       const u = new SpeechSynthesisUtterance(chunks[idx]);
-      u.lang = "vi-VN"; if (viVoice) u.voice = viVoice;
+      u.lang = "vi-VN";
+      if (viVoice && retryCount === 0) u.voice = viVoice;
       u.rate = getRate();
-      u.onend = () => { if (myToken === token) { idx += 1; speakNext(myToken); } };
-      u.onerror = (e) => { if (myToken === token && e.error !== "canceled" && e.error !== "interrupted") { setState("idle"); setStatus("Trình duyệt không đọc được giọng nói. Hãy thử Chrome/Edge.", "err"); } };
+      activeUtterance = u;
+      u.onend = () => {
+        if (myToken !== token) return;
+        idx += 1;
+        speakNext(myToken, 0);
+      };
+      u.onerror = (e) => {
+        if (myToken !== token) return;
+        const code = e && e.error;
+        if (code === "canceled" || code === "interrupted") return;
+        if (code === "not-allowed") {
+          setState("idle");
+          setStatus("Nhấn nút “▶ Phát” để nghe giọng đọc.", "info");
+          return;
+        }
+        // Retry once with default voice after brief pause (fixes transient Chrome/Edge online voice hiccups)
+        if (retryCount < 1) {
+          startTimer = setTimeout(() => speakNext(myToken, retryCount + 1), 150);
+          return;
+        }
+        setState("idle");
+        setStatus("Giọng đọc bị gián đoạn. Nhấn “▶ Phát” hoặc “↺ Đọc lại” để thử lại.", "info");
+      };
       synth.speak(u);
     }
 
     let token = 0;
     function stopAll() {
       token += 1;
+      clearTimers();
+      activeUtterance = null;
       if (audio) { audio.pause(); audio.currentTime = 0; }
       if (synth) synth.cancel();
       setState("idle");
@@ -102,10 +140,21 @@
       stopAll();
       if (engine === "audio") {
         audio.playbackRate = getRate();
-        audio.play().then(() => setState("playing")).catch(() => setStatus("Nhấn nút Phát để nghe.", "info"));
+        audio.play().then(() => setState("playing")).catch(() => setStatus("Nhấn nút “▶ Phát” để nghe.", "info"));
       } else {
         chunks = splitText(text); idx = 0; token += 1;
-        setState("playing"); speakNext(token);
+        const myToken = token;
+        setState("playing");
+        // Small delay after synth.cancel() avoids Chromium immediate synthesis-failed race
+        startTimer = setTimeout(() => {
+          speakNext(myToken, 0);
+          // Prevent Chrome/Edge 15-second long-utterance stall
+          keepAliveTimer = setInterval(() => {
+            if (state_ === "playing" && synth.speaking && !synth.paused) {
+              synth.resume();
+            }
+          }, 8000);
+        }, 80);
       }
     }
     function toggle() {
@@ -130,10 +179,9 @@
     state.source = src;
     state.resultReadyForCurrent = false;
     showPreview(previewUrl);
-    el.describe.disabled = false;
     el.read.disabled = false;
     hideBanners();
-    setStatus(`Đã chọn: ${label}. Nhấn “Mô tả ảnh” hoặc “Đọc mô tả”.`, "info");
+    setStatus(`Đã chọn: ${label}. Nhấn “Đọc mô tả”.`, "info");
   }
   function hideBanners() {
     el.uncertain.classList.add("hidden");
@@ -157,10 +205,9 @@
   el.dz.addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
 
   /* ---------- Gọi API ---------- */
-  async function run(force = false, autoSpeak = false) {
+  async function run(force = false, autoSpeak = true) {
     if (state.busy || !state.source) return;
     state.busy = true;
-    el.describe.disabled = true;
     el.read.disabled = true;
     Speaker.stop();
     hideBanners();
@@ -185,7 +232,6 @@
       setStatus(`Lỗi: ${err.message}. Kiểm tra server còn chạy không.`, "err");
     } finally {
       state.busy = false;
-      el.describe.disabled = !state.source;
       el.read.disabled = !state.source;
     }
   }
@@ -210,8 +256,8 @@
       if (d.caption && d.caption.is_uncertain) el.uncertain.classList.remove("hidden");
       setStatus(
         autoSpeak
-          ? `Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Đang đọc…`
-          : `Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Nhấn “Đọc mô tả” để nghe.`,
+          ? `Xong trong ${ms(lat.total_e2e_ms)}. Đang đọc…`
+          : `Xong trong ${ms(lat.total_e2e_ms)}. Nhấn “Đọc mô tả” để nghe.`,
         "ok"
       );
     }
@@ -220,7 +266,6 @@
   }
 
   /* ---------- Nút & điều khiển ---------- */
-  el.describe.addEventListener("click", () => run(false, false));
   el.read.addEventListener("click", () => {
     if (state.resultReadyForCurrent && state.lastResult) {
       Speaker.start();
@@ -229,9 +274,8 @@
       run(false, true);
     }
   });
-  el.force.addEventListener("click", () => run(true, false));
+  el.force.addEventListener("click", () => run(true, true));
   el.play.addEventListener("click", () => Speaker.toggle());
-  el.stop.addEventListener("click", () => Speaker.stop());
   el.replay.addEventListener("click", () => Speaker.start());
 
   el.rate.addEventListener("input", () => {
@@ -268,9 +312,8 @@
     const k = e.key.toLowerCase();
     const act = {
       u: () => el.file.click(),
-      d: () => !el.describe.disabled && run(false, false),
+      d: () => !el.read.disabled && el.read.click(),
       p: () => !el.play.disabled && Speaker.toggle(),
-      s: () => Speaker.stop(),
       r: () => !el.replay.disabled && Speaker.start(),
       c: toggleContrast,
       "?": openHelp,
@@ -284,13 +327,6 @@
   }
 
   /* ---------- Khởi động ---------- */
-  fetch("/api/health").then((r) => r.json()).then((h) => {
-    const m = String(h.plugin_mode || "mock").toLowerCase();
-    el.badge.textContent = m === "gemini"
-      ? "Plugin: GEMINI (AI thật)"
-      : m === "real"
-      ? "Plugin: REAL (VLM nhóm)"
-      : `Plugin: ${m.toUpperCase()}`;
-  }).catch(() => { el.badge.textContent = "Mất kết nối API"; setStatus("Không kết nối được server.", "err"); });
+  fetch("/api/health").catch(() => { setStatus("Không kết nối được server.", "err"); });
   window.addEventListener("beforeunload", () => Speaker.stop());
 })();

@@ -231,6 +231,38 @@ def _normalize_vietnamese_history_speech(text: str) -> str:
     return text
 
 
+def _truncate_to_sentence_budget(text: str, max_words: int) -> str:
+    """Keep only complete sentences within `max_words` so speech never cuts off mid-sentence."""
+    text = text.strip()
+    if len(text.split()) <= max_words:
+        return text
+
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", text) if s.strip()]
+    kept: List[str] = []
+    word_count = 0
+    for sent in sentences:
+        sent_words = sent.split()
+        if word_count + len(sent_words) <= max_words:
+            kept.append(sent)
+            word_count += len(sent_words)
+        else:
+            break
+
+    if kept:
+        result = " ".join(kept).strip()
+        if result[-1] not in ".!?…":
+            result += "."
+        return result
+
+    # Fallback only if the very first sentence itself exceeds max_words:
+    # cut at the last clause boundary (comma/semicolon) inside budget if possible.
+    head = " ".join(text.split()[:max_words])
+    last_clause = max(head.rfind(","), head.rfind(";"), head.rfind("–"), head.rfind("-"))
+    if last_clause >= len(head) // 2:
+        head = head[:last_clause]
+    return head.rstrip(",;:–- ") + "."
+
+
 def mock_format_and_speak(
     caption_out: CaptionOutput,
     ocr_out: Optional[OCRSafetyOutput] = None,
@@ -256,9 +288,7 @@ def mock_format_and_speak(
 
     spoken_text = " ".join(p.strip() for p in parts if p.strip())
     max_words = _VERBOSITY_WORD_LIMITS.get(verbosity_mode, 90)
-    words = spoken_text.split()
-    if len(words) > max_words:
-        spoken_text = " ".join(words[:max_words]).rstrip(",;:") + "."
+    spoken_text = _truncate_to_sentence_budget(spoken_text, max_words)
 
     audio_b64 = _generate_mock_wav_base64(
         duration_s=max(0.15, min(0.35, 0.25 / max(speech_rate, 0.5))),
