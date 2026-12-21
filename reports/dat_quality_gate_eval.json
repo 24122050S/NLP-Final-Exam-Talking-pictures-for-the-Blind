@@ -1,0 +1,134 @@
+{
+  "clean_suite": {
+    "total": 1629,
+    "usable": 1629,
+    "usable_pct": 100.0,
+    "rejected": 0,
+    "frr_pct": 0.0,
+    "adaptive_triggered": 89,
+    "adaptive_triggered_pct": 5.46,
+    "by_doc_type": {
+      "Picture Book": {
+        "total": 1131,
+        "rejected": 0,
+        "adaptive": 25,
+        "frr_pct": 0.0,
+        "adaptive_pct": 2.21
+      },
+      "SGK": {
+        "total": 498,
+        "rejected": 0,
+        "adaptive": 64,
+        "frr_pct": 0.0,
+        "adaptive_pct": 12.85
+      }
+    },
+    "latency": {
+      "mean_ms": 30.53,
+      "p50_ms": 28.24,
+      "p95_ms": 60.51,
+      "max_ms": 113.13
+    },
+    "rejected_samples": []
+  },
+  "degraded_suite": {
+    "unusable_total": 600,
+    "mild_total": 200,
+    "binary_gate": {
+      "tp": 600,
+      "fn": 0,
+      "fp": 0,
+      "tn": 1629,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0,
+      "accuracy_pct": 100.0
+    },
+    "mild_adaptive_summary": {
+      "usable_pct": 50.0,
+      "adaptive_triggered_pct": 16.5
+    },
+    "by_condition": {
+      "low_resolution": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 0.74
+      },
+      "too_dark": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 24.32
+      },
+      "overexposed": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 20.8
+      },
+      "too_blurry": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 26.16
+      },
+      "occluded_low_contrast": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 22.12
+      },
+      "corrupted_bytes": {
+        "total": 100,
+        "rejected": 100,
+        "usable": 0,
+        "adaptive_among_usable": 0,
+        "reject_pct": 100.0,
+        "usable_pct": 0.0,
+        "adaptive_among_usable_pct": 0.0,
+        "latency_p50_ms": 0.09
+      },
+      "mild_low_light": {
+        "total": 100,
+        "rejected": 2,
+        "usable": 98,
+        "adaptive_among_usable": 31,
+        "reject_pct": 2.0,
+        "usable_pct": 98.0,
+        "adaptive_among_usable_pct": 31.0,
+        "latency_p50_ms": 21.71
+      },
+      "mild_blur_contrast": {
+        "total": 100,
+        "rejected": 98,
+        "usable": 2,
+        "adaptive_among_usable": 2,
+        "reject_pct": 98.0,
+        "usable_pct": 2.0,
+        "adaptive_among_usable_pct": 2.0,
+        "latency_p50_ms": 25.27
+      }
+    }
+  }
+}
