@@ -1,0 +1,552 @@
+{
+  "corpus": {
+    "total_books": 14,
+    "picture_books": 10,
+    "sgk_books": 4,
+    "total_pages": 1417,
+    "total_figures": 1629,
+    "picture_book_figures": 1131,
+    "sgk_figures": 498,
+    "has_ocr_text_figures": 516,
+    "has_ocr_text_pct": 31.68
+  },
+  "page_stats": {
+    "total_pages": 1417,
+    "pages_with_caption_short": 1417,
+    "pages_with_caption_detail": 1417,
+    "pages_with_text_in_image": 1339,
+    "pages_with_figures": 1284,
+    "page_text_in_image_words_mean": 160.67,
+    "page_text_in_image_words_median": 92.0,
+    "max_figures_per_page": 8,
+    "mean_figures_per_page": 1.15,
+    "page_caption_short_gt_850w": 1,
+    "page_caption_detail_gt_850w": 3
+  },
+  "splits": {
+    "train": {
+      "figures": 1183,
+      "ratio_pct": 72.62,
+      "num_books": 10,
+      "books": [
+        "Co Lau Van Thang Vuong",
+        "Lich Su va Dia Li 6",
+        "Lich Su va Dia Li 8",
+        "Nhuy Kieu Tuong Quan Ba Trieu",
+        "Nuoc Dai Viet",
+        "Nuoc Van Xuan",
+        "Thang Long Buoi Dau",
+        "Vua Le Dai Hanh",
+        "Xay Dang Nha Ly",
+        "Y Lan Nguyen Phi"
+      ],
+      "picture_book": 920,
+      "sgk": 263,
+      "has_text": 349,
+      "degenerate": 1
+    },
+    "val": {
+      "figures": 210,
+      "ratio_pct": 12.89,
+      "num_books": 2,
+      "books": [
+        "Lich Su va Dia Li 7",
+        "Ly Thuong Kiet"
+      ],
+      "picture_book": 115,
+      "sgk": 95,
+      "has_text": 73,
+      "degenerate": 3
+    },
+    "test": {
+      "figures": 236,
+      "ratio_pct": 14.49,
+      "num_books": 2,
+      "books": [
+        "Hai Ba Trung",
+        "Lich Su va Dia Li 9"
+      ],
+      "picture_book": 96,
+      "sgk": 140,
+      "has_text": 94,
+      "degenerate": 0
+    }
+  },
+  "caption_words_raw": {
+    "min": 55.0,
+    "p25": 286.0,
+    "median": 344.0,
+    "mean": 341.9,
+    "p75": 393.0,
+    "p95": 453.6,
+    "max": 6416.0
+  },
+  "caption_words_clean": {
+    "min": 32.0,
+    "p25": 266.0,
+    "median": 326.0,
+    "mean": 311.57,
+    "p75": 372.0,
+    "p95": 419.6,
+    "max": 450.0
+  },
+  "rep_4gram_raw": {
+    "min": 0.0,
+    "p25": 0.02,
+    "median": 0.04,
+    "mean": 0.05,
+    "p75": 0.06,
+    "p95": 0.12,
+    "max": 0.98
+  },
+  "rep_4gram_clean": {
+    "min": 0.0,
+    "p25": 0.02,
+    "median": 0.04,
+    "mean": 0.04,
+    "p75": 0.06,
+    "p95": 0.11,
+    "max": 0.38
+  },
+  "image_resolution": {
+    "width": {
+      "min": 92.0,
+      "p25": 758.0,
+      "median": 867.0,
+      "mean": 811.67,
+      "p75": 874.0,
+      "p95": 1273.4,
+      "max": 1666.0
+    },
+    "height": {
+      "min": 91.0,
+      "p25": 518.0,
+      "median": 755.0,
+      "mean": 738.79,
+      "p75": 913.0,
+      "p95": 1305.0,
+      "max": 1976.0
+    },
+    "min_side_lt_200px": 55,
+    "min_side_lt_100px": 32
+  },
+  "defects": {
+    "degenerate_count": 4,
+    "markdown_count": 1507,
+    "markdown_pct": 92.51,
+    "ai_preamble_count": 1086,
+    "ai_preamble_pct": 66.67,
+    "anachronism_flagged_count": 22,
+    "typo_counts": {
+      "Hải Bà Trưng (misspelled)": 0,
+      "Tô Đinh (missing tone)": 0,
+      "Báo Trẻ (wrong publisher)": 0
+    },
+    "typo_examples": {
+      "Hải Bà Trưng (misspelled)": [],
+      "Tô Đinh (missing tone)": [],
+      "Báo Trẻ (wrong publisher)": []
+    },
+    "degenerate_samples": [
+      {
+        "sample_id": "Xay_Dang_Nha_Ly__figure_page24_0",
+        "book": "Xay Dang Nha Ly",
+        "split": "train",
+        "raw_word_count": 6416,
+        "clean_word_count": 163,
+        "rep_4gram_raw": 0.9553,
+        "reason": "excessive_length_6416w",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Mô tả tổng quan:**  Hình ảnh là một minh họa truyện tranh, thể hiện một cảnh quan làng quê Việt Nam cổ kính. Bối cảnh là một khu vực làng với những ngôi nhà mái ngói, hàng cây xanh"
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_7__figure_page20_0",
+        "book": "Lich Su va Dia Li 7",
+        "split": "val",
+        "raw_word_count": 4217,
+        "clean_word_count": 221,
+        "rep_4gram_raw": 0.9301,
+        "reason": "excessive_length_4217w",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh hiển thị hai bản thảo lớn, có vẻ như là các bản thảo thư pháp hoặc bản thảo vẽ minh họa, được đặt cạnh nhau. Cả hai bản thảo đều có màu vàng nhạt, có dấu hiệ"
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_7__figure_page63_0",
+        "book": "Lich Su va Dia Li 7",
+        "split": "val",
+        "raw_word_count": 3574,
+        "clean_word_count": 129,
+        "rep_4gram_raw": 0.9473,
+        "reason": "excessive_length_3574w",
+        "snippet": "Hình ảnh là bản đồ Việt Nam, thể hiện các cuộc chiến tranh và sự thay đổi lãnh thổ trong lịch sử. Bối cảnh chính là toàn bộ lãnh thổ Việt Nam, được vẽ bằng màu vàng nhạt, với các vùng núi, đồng bằng, và bờ biển được phân"
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_7__figure_page64_0",
+        "book": "Lich Su va Dia Li 7",
+        "split": "val",
+        "raw_word_count": 3304,
+        "clean_word_count": 32,
+        "rep_4gram_raw": 0.9758,
+        "reason": "excessive_length_3304w",
+        "snippet": "Hình ảnh là bản đồ thể hiện hệ thống đê điều của Việt Nam, tập trung vào khu vực Bắc Giang, Lạng Sơn, Thái Bình, và các tỉnh ven biển phía Bắc. Bối cảnh chính là bản đồ miền Bắc Việt Nam, với các sông lớn như Sông Cầu, S"
+      }
+    ],
+    "anachronism_samples": [
+      {
+        "sample_id": "Co_Lau_Van_Thang_Vuong__figure_page32_0",
+        "book": "Co Lau Van Thang Vuong",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "TA",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một minh họa đen trắng, thể hiện một cuộc trao đổi vũ khí giữa hai người đàn ông. Bối cảnh có vẻ như là một sự kiện quân sự hoặc một buổi trao nhượng, với sự hiện diện của một nhóm người lính xu"
+      },
+      {
+        "sample_id": "Co_Lau_Van_Thang_Vuong__figure_page43_0",
+        "book": "Co Lau Van Thang Vuong",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Hình ảnh này là một minh họa đen trắng, mang phong cách truyện tranh hoặc tranh minh họa cổ điển.  **Bối cảnh:** Bối cảnh chính là một vùng biển dữ dội, với những con sóng lớn, cuồn cuộn và trắng xóa. Trên nền trời là những đám mây đen kịt, dày đặc, che khuất "
+      },
+      {
+        "sample_id": "Co_Lau_Van_Thang_Vuong__figure_page54_0",
+        "book": "Co Lau Van Thang Vuong",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Hình ảnh này mô tả một cảnh diễn ra trong một không gian trang trọng, có lẽ là một buổi họp hoặc trao đổi công việc trong thời kỳ cổ đại.  **Bối cảnh:**  Không gian được bao quanh bởi một bức tường đá, phía trên có một chiếc ô che nắng lớn, gợi ý về một môi tr"
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page2_0",
+        "book": "Hai Ba Trung",
+        "split": "test",
+        "flags": [
+          "modern_anachronism:kháng chiến chống pháp"
+        ],
+        "ocr_text": "LỊCH SỬ. VIỆT NAM. BẰNG TRANH. TẬP 6: HAI BÀ TRƯNG",
+        "snippet": "Hình ảnh là một biểu tượng tròn, có màu trắng chủ đạo, với các họa tiết trang trí phức tạp xung quanh. Trung tâm của biểu tượng là dòng chữ màu đen lớn, in đậm, với nội dung:  **LICH SU** **VIET NAM** **BĂNG TRANH** **TẬP 6: HAI BÀ TRƯNG**  Họa tiết xung quanh"
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page92_1",
+        "book": "Hai Ba Trung",
+        "split": "test",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "1",
+        "snippet": "Hình ảnh này là một bản thảo cổ, có vẻ như là một văn bản viết bằng chữ Hán, được lưu giữ trong tình trạng mục nát.  **Bối cảnh và đối tượng chính:**  Bản thảo nằm trên một tấm giấy lớn, có dấu hiệu của việc gấp và ghim. Phần lớn bề mặt giấy bị xám xịt, có nhữ"
+      },
+      {
+        "sample_id": "Ly_Thuong_Kiet__figure_page62_0",
+        "book": "Ly Thuong Kiet",
+        "split": "val",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một bản vẽ đen trắng, thể hiện một trận đánh ác liệt diễn ra trước một tòa thành bị phá hủy. Bối cảnh là một thành trì quân sự, có dấu hiệu của sự tàn phá nghiêm trọng. Khói dày đặc bốc lên từ các lỗ"
+      },
+      {
+        "sample_id": "Nhuy_Kieu_Tuong_Quan_Ba_Trieu__figure_page69_0",
+        "book": "Nhuy Kieu Tuong Quan Ba Trieu",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một minh họa đen trắng, thể hiện một chiến binh cưỡi ngựa dẫn đầu một đội quân. Bối cảnh là một trận chiến, với những chiến binh khác đang di chuyển xung quanh. Màu sắc chủ đạo là đen và trắng, "
+      },
+      {
+        "sample_id": "Nhuy_Kieu_Tuong_Quan_Ba_Trieu__figure_page74_0",
+        "book": "Nhuy Kieu Tuong Quan Ba Trieu",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Mô tả tổng quan:**  Hình ảnh là một minh họa đen trắng, thể hiện một trận chiến dữ dội giữa một nhóm người mặc trang phục truyền thống và một đội quân cưỡi ngựa. Bối cảnh là một khu vực mở, có thể là một cánh đồng hoặc m"
+      },
+      {
+        "sample_id": "Nhuy_Kieu_Tuong_Quan_Ba_Trieu__figure_page89_1",
+        "book": "Nhuy Kieu Tuong Quan Ba Trieu",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một minh họa màu vàng tươi, có vẻ như là một trang từ một cuốn sách cổ hoặc tranh truyền thống. Bối cảnh là một vùng đất rộng lớn, có thể là một cánh đồng hoặc một khu vực núi non, với một vệt đ"
+      },
+      {
+        "sample_id": "Nuoc_Dai_Viet__figure_page98_1",
+        "book": "Nuoc Dai Viet",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "Arts",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Mô tả tổng quan:**  Hình ảnh là một bức ảnh đen trắng, ghi lại một không gian nội thất có vẻ như là một đền thờ hoặc một khu vực linh thiêng. Đối tượng chính là một cổng thờ cúng lớn, được trang trí cầu kỳ, và một chiếc "
+      },
+      {
+        "sample_id": "Nuoc_Van_Xuan__figure_page69_0",
+        "book": "Nuoc Van Xuan",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "E",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một minh họa đen trắng, thể hiện một cảnh diễn ra trong một không gian trang trọng, có lẽ là một sự kiện chính thức hoặc nghi lễ. Bối cảnh chủ yếu là một khu vực được trang trí cầu kỳ với các tấ"
+      },
+      {
+        "sample_id": "Thang_Long_Buoi_Dau__figure_page15_0",
+        "book": "Thang Long Buoi Dau",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Mô tả tổng quan:**  Hình ảnh là một minh họa đen trắng, thể hiện hai người đàn ông đang ngồi đối diện nhau. Bối cảnh có vẻ như là một không gian trang trọng, có lẽ là một cung điện hoặc một nơi có kiến trúc cổ.  **Đối tư"
+      },
+      {
+        "sample_id": "Thang_Long_Buoi_Dau__figure_page42_0",
+        "book": "Thang Long Buoi Dau",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "OROD",
+        "snippet": "Đây là mô tả chi tiết hình ảnh:  **Tổng quan:**  Hình ảnh là một minh họa đen trắng, mang phong cách nghệ thuật minh họa cổ điển, có vẻ như lấy cảm hứng từ tranh Đông Hồ. Bối cảnh là một cảnh quan làng quê Việt Nam, với những yếu tố đặc trưng như sông nước, câ"
+      },
+      {
+        "sample_id": "Thang_Long_Buoi_Dau__figure_page64_0",
+        "book": "Thang Long Buoi Dau",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "Vua Lý Thái Tổ tôn sùng Phật giáo và trọng đãi người đi tu. Dù đã lên làm vua rồi, ngài vẫn hay đi thăm viếng các chùa, nhất là chùa Kiến Sơ",
+        "snippet": "Hình ảnh này mô tả một cảnh quan tĩnh lặng, có lẽ là một khu vực chùa chiền vào một ngày trời quang.  **Bối cảnh:**  Bối cảnh chính là một ngôi chùa cổ kính, có kiến trúc mái ngói đỏ, cao vút, với nhiều tầng và các chi tiết trang trí cầu kỳ. Các cột trụ và tườ"
+      },
+      {
+        "sample_id": "Thang_Long_Buoi_Dau__figure_page84_0",
+        "book": "Thang Long Buoi Dau",
+        "split": "train",
+        "flags": [
+          "script_hallucination:viết bằng chữ hán"
+        ],
+        "ocr_text": "",
+        "snippet": "Dưới đây là mô tả chi tiết hình ảnh:  **Mô tả tổng quan:**  Hình ảnh là một bức ảnh đen trắng, chụp một công trình kiến trúc có vẻ cổ kính, nằm trong một khu vực có nhiều cây xanh. Đối tượng chính là một ngôi nhà mái ngói, có kiến trúc đặc trưng với nhiều cột "
+      }
+    ],
+    "hai_ba_trung_cover_audit": {
+      "sample_id": "Hai_Ba_Trung__figure_page2_0",
+      "split": "test",
+      "ocr_text": "LỊCH SỬ. VIỆT NAM. BẰNG TRANH. TẬP 6: HAI BÀ TRƯNG",
+      "anachronism_flags": [
+        "modern_anachronism:kháng chiến chống pháp"
+      ],
+      "caption_raw_snippet": "Hình ảnh là một biểu tượng tròn, có màu trắng chủ đạo, với các họa tiết trang trí phức tạp xung quanh. Trung tâm của biểu tượng là dòng chữ màu đen lớn, in đậm, với nội dung:  **LICH SU** **VIET NAM** **BĂNG TRANH** **TẬP 6: HAI BÀ TRƯNG**  Họa tiết xung quanh biểu tượng là một vòng tròn lớn được bao bọc bởi một dải trang trí hình xoắn ốc, với các hình ảnh nhỏ, có vẻ như là các con vật, tượng trưng cho các triều đại "
+    }
+  },
+  "books": [
+    {
+      "book": "Co Lau Van Thang Vuong",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 107,
+      "figures": 118,
+      "has_text": 24,
+      "mean_raw_words": 344.8,
+      "median_raw_words": 354.0,
+      "degenerate": 0,
+      "markdown": 114,
+      "preamble": 86,
+      "anachronisms": 3
+    },
+    {
+      "book": "Hai Ba Trung",
+      "doc_type": "Picture Book",
+      "split": "test",
+      "pages": 95,
+      "figures": 96,
+      "has_text": 27,
+      "mean_raw_words": 378.7,
+      "median_raw_words": 384.0,
+      "degenerate": 0,
+      "markdown": 95,
+      "preamble": 88,
+      "anachronisms": 2
+    },
+    {
+      "book": "Lich Su va Dia Li 6",
+      "doc_type": "SGK",
+      "split": "train",
+      "pages": 87,
+      "figures": 170,
+      "has_text": 97,
+      "mean_raw_words": 265.8,
+      "median_raw_words": 254.0,
+      "degenerate": 0,
+      "markdown": 125,
+      "preamble": 39,
+      "anachronisms": 0
+    },
+    {
+      "book": "Lich Su va Dia Li 7",
+      "doc_type": "SGK",
+      "split": "val",
+      "pages": 87,
+      "figures": 95,
+      "has_text": 49,
+      "mean_raw_words": 414.3,
+      "median_raw_words": 310.0,
+      "degenerate": 3,
+      "markdown": 78,
+      "preamble": 41,
+      "anachronisms": 0
+    },
+    {
+      "book": "Lich Su va Dia Li 8",
+      "doc_type": "SGK",
+      "split": "train",
+      "pages": 84,
+      "figures": 93,
+      "has_text": 47,
+      "mean_raw_words": 321.6,
+      "median_raw_words": 320.0,
+      "degenerate": 0,
+      "markdown": 90,
+      "preamble": 36,
+      "anachronisms": 0
+    },
+    {
+      "book": "Lich Su va Dia Li 9",
+      "doc_type": "SGK",
+      "split": "test",
+      "pages": 108,
+      "figures": 140,
+      "has_text": 67,
+      "mean_raw_words": 335.9,
+      "median_raw_words": 365.0,
+      "degenerate": 0,
+      "markdown": 128,
+      "preamble": 86,
+      "anachronisms": 0
+    },
+    {
+      "book": "Ly Thuong Kiet",
+      "doc_type": "Picture Book",
+      "split": "val",
+      "pages": 115,
+      "figures": 115,
+      "has_text": 24,
+      "mean_raw_words": 359.5,
+      "median_raw_words": 379.0,
+      "degenerate": 0,
+      "markdown": 109,
+      "preamble": 90,
+      "anachronisms": 1
+    },
+    {
+      "book": "Nhuy Kieu Tuong Quan Ba Trieu",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 87,
+      "figures": 89,
+      "has_text": 9,
+      "mean_raw_words": 354.6,
+      "median_raw_words": 359.0,
+      "degenerate": 0,
+      "markdown": 88,
+      "preamble": 82,
+      "anachronisms": 3
+    },
+    {
+      "book": "Nuoc Dai Viet",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 107,
+      "figures": 118,
+      "has_text": 32,
+      "mean_raw_words": 344.7,
+      "median_raw_words": 335.5,
+      "degenerate": 0,
+      "markdown": 115,
+      "preamble": 92,
+      "anachronisms": 1
+    },
+    {
+      "book": "Nuoc Van Xuan",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 88,
+      "figures": 89,
+      "has_text": 18,
+      "mean_raw_words": 337.6,
+      "median_raw_words": 338.0,
+      "degenerate": 0,
+      "markdown": 87,
+      "preamble": 66,
+      "anachronisms": 1
+    },
+    {
+      "book": "Thang Long Buoi Dau",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 115,
+      "figures": 133,
+      "has_text": 40,
+      "mean_raw_words": 319.0,
+      "median_raw_words": 330.0,
+      "degenerate": 0,
+      "markdown": 121,
+      "preamble": 91,
+      "anachronisms": 5
+    },
+    {
+      "book": "Vua Le Dai Hanh",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 107,
+      "figures": 126,
+      "has_text": 27,
+      "mean_raw_words": 342.1,
+      "median_raw_words": 345.5,
+      "degenerate": 0,
+      "markdown": 120,
+      "preamble": 102,
+      "anachronisms": 1
+    },
+    {
+      "book": "Xay Dang Nha Ly",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 115,
+      "figures": 121,
+      "has_text": 26,
+      "mean_raw_words": 381.1,
+      "median_raw_words": 343.0,
+      "degenerate": 1,
+      "markdown": 115,
+      "preamble": 82,
+      "anachronisms": 2
+    },
+    {
+      "book": "Y Lan Nguyen Phi",
+      "doc_type": "Picture Book",
+      "split": "train",
+      "pages": 115,
+      "figures": 126,
+      "has_text": 29,
+      "mean_raw_words": 342.5,
+      "median_raw_words": 343.5,
+      "degenerate": 0,
+      "markdown": 122,
+      "preamble": 105,
+      "anachronisms": 3
+    }
+  ]
+}
