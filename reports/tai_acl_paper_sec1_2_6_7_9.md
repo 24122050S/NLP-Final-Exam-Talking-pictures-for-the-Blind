@@ -39,17 +39,32 @@ All experiments are evaluated on a strict **book-level split** (`seed=42`, zero 
 ## 6. Results and Analysis (Track D Contributions)
 
 ### 6.X Zero-Shot Baseline (`B0`) vs. Grounded Models
-Running pretrained VLMs zero-shot on figure images alone (`B0`, `modules/tai/run_b0_zeroshot.py`) establishes the lower bound of our ablation ladder. Qualitative inspection of `B0` predictions reveals frequent generic descriptions, numbered Markdown lists, occasional CJK character leakage, and low **Historical Entity F1**, confirming that general-purpose pretrained VLMs lack sufficient Vietnamese historical grounding out of the box.
+Running pretrained VLMs zero-shot on figure images alone (`B0`, `modules/tai/run_b0_zeroshot.py`) establishes the lower bound of our ablation ladder across all 236 test figures (`Hai Ba Trung`: 96, `Lich Su va Dia Li 9`: 140). Zero-shot `Qwen2.5-VL-3B` suffers from severe historical entity hallucination (**51.90%** hallucinated entity rate, **22.66%** Entity F1) and occasional CJK character leakage, while zero-shot `Qwen2-VL-2B` (`b0_tai`) produces cleaner Vietnamese phrasing (Clarity 2.20/5) but still hallucinates colors and modern scenes on black-and-white historical drawings (Visual 1.60/5, Factuality 1.72/5).
 
 ### 6.Y Historical Entity F1 & LLM-as-a-Judge Evaluation
-Because n-gram overlap metrics (`ROUGE-L`, `BLEU-4`) poorly penalize single-token factual errors (e.g., confusing `40 SCN` with `1945`), we introduce two domain-specific evaluations (`modules/tai/judge_eval.py`):
-- **Vietnamese Historical Entity F1 & Hallucinated Entity Rate:** A rule-based + curated domain extractor canonicalizes historical years (`TCN`/`SCN`, year ranges), Roman/Arabic centuries (`TK XIX` → `century:19`), dynasties, historical figures, and places. It measures both factual recall and the rate of unsupported entities absent from the reference and page context.
-- **LLM-as-a-Judge (1–5 Rubric):** Over a fixed stratified test subset ($N=60$, `seed=42`, balanced between *Picture Books* and *SGK*), an LLM judge scores each candidate on **(1) Visual Faithfulness**, **(2) Historical Factuality**, and **(3) Blind Listening Clarity**. Exact system prompts and scoring anchors are documented in Appendix A (`reports/tai_judge_rubric_appendix.md`).
+Because n-gram overlap metrics (`ROUGE-L`, `BLEU-4`) poorly penalize single-token factual errors (e.g., confusing `40 SCN` with `1945`), we evaluate all models with two domain-specific protocols (`modules/tai/judge_eval.py`):
+- **Vietnamese Historical Entity F1 & Hallucinated Entity Rate (all 236 test figures):** Extracts and canonicalizes historical years (`TCN`/`SCN`, ranges), centuries (`TK XIX` → `century:19`), dynasties, figures, and places.
+- **LLM-as-a-Judge (1–5 Rubric, `gemini-2.5-flash`):** Over a fixed stratified test subset ($N=50$, `seed=42`, 25 *Picture Book* + 25 *SGK*), scores **(1) Visual Faithfulness**, **(2) Historical Factuality**, and **(3) Blind Listening Clarity** (full rubric in `reports/tai_judge_rubric_appendix.md`):
 
-*(Insert Table `reports/tai_judge_eval.tex` and Figure `reports/charts/tai_judge_entity_comparison.png` after running `judge_eval.py` on all merged `outputs/preds_*.json`.)*
+| Experiment | N | Entity F1 ↑ | Year F1 ↑ | Halluc Rate ↓ | Visual (1–5) | Factuality (1–5) | Clarity (1–5) | Judge Avg ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `b0_qwen25vl_zeroshot` | 236 | 22.66 | 80.54 | 51.90% | 1.52 | 1.70 | 1.42 | **1.55** |
+| `b0_tai` (`Qwen2-VL-2B`) | 236 | 47.73 | 79.65 | 22.42% | 1.60 | 1.72 | **2.20** | **1.84** |
+| `e2_ban` (`Qwen2.5-VL-3B` Grounded) | 236 | 48.64 | 83.97 | 21.38% | **2.62** | **2.62** | 1.86 | **2.37** |
+| `e3_ban` (`Qwen2-VL-2B` Grounded) | 236 | **51.03** | **85.17** | **14.41%** | 2.44 | 2.50 | 2.02 | **2.32** |
+
+**Key Findings:** OCR + page-context grounding (`E2`/`E3`) boosts Visual Faithfulness and Historical Factuality by **+0.8–1.1 points** on the 1–5 scale and cuts the hallucinated entity rate down to **14.41%** (a **-37.5 pp** reduction vs. zero-shot `Qwen2.5-VL-3B`). Moreover, Gemini's qualitative rationales highlight that raw VLM outputs still lose *Blind Listening Clarity* (1.86–2.02/5) due to leftover section headers, bullet lists, and occasional truncation—directly motivating our downstream Assistive Narration Formatter & TTS stage (`E4`). *(See `reports/tai_judge_eval.tex` and `reports/charts/tai_judge_entity_comparison.png`.)*
 
 ### 6.Z System Architecture & End-to-End Latency
-We deploy the four plugins behind a unified FastAPI orchestrator (`modules/tai/app/main.py`, `registry.py`) and a lightweight WCAG AAA-accessible web interface featuring high-contrast theming, keyboard shortcuts (`Alt+U/Enter/P/R/1/2/3/C`), and `aria-live="assertive"` screen-reader announcements. Using `modules/tai/benchmark_e2e.py`, we profile per-stage median (`p50`) and tail (`p95`) latency across all three verbosity modes (`reports/tai_e2e_latency.md`). Input quality screening and LRU-cached TTS add negligible overhead, whereas dense VLM decoding dominates total response time; offering a `concise` (≤ 38-word) listening mode enables rapid skimming before requesting `detailed` narration.
+We deploy the four plugins behind a unified FastAPI orchestrator (`modules/tai/app/main.py`, `registry.py`) and a lightweight WCAG AAA-accessible web interface featuring high-contrast theming, single-key keyboard shortcuts (`U/D/P/S/R/1/2/3/C/?`), separated *Describe* and *Read Aloud* controls, and `aria-live="polite"` screen-reader announcements. Using `modules/tai/benchmark_e2e.py` (live `gemini-2.5-flash` backend, 3 runs/mode after warm-up), we profile per-stage median (`p50`) and tail (`p95`) latencies (`reports/tai_e2e_latency.md`):
+
+| Mode | QualityGate p50 (ms) | OCR + VLM p50 (ms) | TTS p50 (ms) | Total E2E p50 (ms) | Total E2E p95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `concise` (≤ 38w) | 5.68 | 2,177.11 | 4.39 | **2,188.93** | 5,734.26 |
+| `medium` (≤ 90w) | 5.90 | 3,722.94 | 4.73 | **3,734.48** | 3,747.10 |
+| `detailed` (≤ 220w) | 5.81 | 1,873.01 | 4.43 | **1,883.91** | 5,825.86 |
+
+Input quality screening (~5.8 ms) and narration formatting/TTS (~4.5 ms) add negligible overhead (< 0.5%), whereas VLM vision-language decoding accounts for > 99% of total end-to-end latency (~1.9–3.7s median in cloud demo mode).
 
 ---
 
@@ -66,7 +81,7 @@ We presented an end-to-end assistive system that transforms complex Vietnamese h
 All source code, frozen book-level splits (`data/manifest.jsonl`), OCR caches, model prediction files (`outputs/preds_*.json`), evaluation scripts (`modules/ban/evaluator.py`, `modules/tai/judge_eval.py`), Google Colab/Kaggle notebooks, and the accessible FastAPI web demo are archived and publicly accessible at:
 
 - **Google Drive Package:** `[INSERT_GOOGLE_DRIVE_LINK_HERE]`
-- **GitHub Repository:** `[INSERT_GITHUB_REPO_LINK_HERE]`
+- **GitHub Repository:** https://github.com/24122050S/NLP-Final-Exam-Talking-pictures-for-the-Blind
 
 ### Packaging Checklist (Before Final Submission)
 - [ ] `data/manifest.jsonl` & `data/gold_test_subset.jsonl`

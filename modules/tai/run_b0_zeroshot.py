@@ -327,13 +327,14 @@ class ZeroShotVLMRunner:
             )
 
         if self.backbone == "vintern":
+            # Vintern-1B is only ~2GB in FP16/BF16; skip 4-bit bnb to avoid
+            # `InternVLChatModel` missing `all_tied_weights_keys` on transformers>=5.x.
             self.tokenizer = AutoTokenizer.from_pretrained(
                 self.model_id, trust_remote_code=True, use_fast=False
             )
             self.model = AutoModel.from_pretrained(
                 self.model_id,
                 torch_dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16,
-                quantization_config=quant_config,
                 low_cpu_mem_usage=True,
                 trust_remote_code=True,
                 device_map="auto",
@@ -551,6 +552,7 @@ def run_b0_experiment(
             output_path.write_text(
                 json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
             )
+            print(f"[B0:{backbone}] Progress {idx}/{len(records)} (last={latency_ms:.0f} ms)", flush=True)
 
     output_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     return results

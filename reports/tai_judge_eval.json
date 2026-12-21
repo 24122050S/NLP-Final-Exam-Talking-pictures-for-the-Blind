@@ -1,98 +1,2938 @@
 {
-  "backend": "heuristic",
-  "judge_model": "heuristic-v1",
-  "judge_subset_size": 4,
+  "backend": "gemini",
+  "judge_model": "gemini-2.5-flash",
+  "judge_subset_size": 50,
   "seed": 42,
   "summary": [
     {
       "experiment": "b0_tai",
-      "n_total": 4,
-      "n_judged": 4,
-      "entity_precision": 100.0,
-      "entity_recall": 100.0,
-      "entity_f1": 100.0,
-      "year_f1": 100.0,
-      "halluc_rate": 0.0,
-      "visual_faithfulness": 5.0,
-      "historical_factuality": 5.0,
-      "blind_clarity": 5.0,
-      "judge_overall": 5.0
+      "n_total": 236,
+      "n_judged": 50,
+      "entity_precision": 49.94,
+      "entity_recall": 47.99,
+      "entity_f1": 47.73,
+      "year_f1": 79.65,
+      "halluc_rate": 22.42,
+      "visual_faithfulness": 1.6,
+      "historical_factuality": 1.72,
+      "blind_clarity": 2.2,
+      "judge_overall": 1.84
+    },
+    {
+      "experiment": "b0_qwen25vl_zeroshot",
+      "n_total": 236,
+      "n_judged": 50,
+      "entity_precision": 23.88,
+      "entity_recall": 23.9,
+      "entity_f1": 22.66,
+      "year_f1": 80.54,
+      "halluc_rate": 51.9,
+      "visual_faithfulness": 1.52,
+      "historical_factuality": 1.7,
+      "blind_clarity": 1.42,
+      "judge_overall": 1.55
+    },
+    {
+      "experiment": "e2_ban",
+      "n_total": 236,
+      "n_judged": 50,
+      "entity_precision": 50.8,
+      "entity_recall": 48.76,
+      "entity_f1": 48.64,
+      "year_f1": 83.97,
+      "halluc_rate": 21.38,
+      "visual_faithfulness": 2.62,
+      "historical_factuality": 2.62,
+      "blind_clarity": 1.86,
+      "judge_overall": 2.37
+    },
+    {
+      "experiment": "e3_ban",
+      "n_total": 236,
+      "n_judged": 50,
+      "entity_precision": 53.67,
+      "entity_recall": 50.83,
+      "entity_f1": 51.03,
+      "year_f1": 85.17,
+      "halluc_rate": 14.41,
+      "visual_faithfulness": 2.44,
+      "historical_factuality": 2.5,
+      "blind_clarity": 2.02,
+      "judge_overall": 2.32
     }
   ],
   "by_doc_type": [
     {
       "experiment": "b0_tai",
       "doc_type": "Picture Book",
-      "n": 2,
-      "entity_f1": 100.0,
-      "halluc_rate": 0.0,
-      "judge_overall": 5.0
+      "n": 96,
+      "entity_f1": 56.41,
+      "halluc_rate": 21.24,
+      "judge_overall": 1.85
     },
     {
       "experiment": "b0_tai",
       "doc_type": "SGK",
-      "n": 2,
-      "entity_f1": 100.0,
-      "halluc_rate": 0.0,
-      "judge_overall": 5.0
+      "n": 140,
+      "entity_f1": 41.77,
+      "halluc_rate": 23.22,
+      "judge_overall": 1.83
+    },
+    {
+      "experiment": "b0_qwen25vl_zeroshot",
+      "doc_type": "Picture Book",
+      "n": 96,
+      "entity_f1": 16.36,
+      "halluc_rate": 74.5,
+      "judge_overall": 1.91
+    },
+    {
+      "experiment": "b0_qwen25vl_zeroshot",
+      "doc_type": "SGK",
+      "n": 140,
+      "entity_f1": 26.99,
+      "halluc_rate": 36.41,
+      "judge_overall": 1.19
+    },
+    {
+      "experiment": "e2_ban",
+      "doc_type": "Picture Book",
+      "n": 96,
+      "entity_f1": 58.51,
+      "halluc_rate": 13.93,
+      "judge_overall": 2.47
+    },
+    {
+      "experiment": "e2_ban",
+      "doc_type": "SGK",
+      "n": 140,
+      "entity_f1": 41.87,
+      "halluc_rate": 26.49,
+      "judge_overall": 2.27
+    },
+    {
+      "experiment": "e3_ban",
+      "doc_type": "Picture Book",
+      "n": 96,
+      "entity_f1": 65.99,
+      "halluc_rate": 5.42,
+      "judge_overall": 2.33
+    },
+    {
+      "experiment": "e3_ban",
+      "doc_type": "SGK",
+      "n": 140,
+      "entity_f1": 40.77,
+      "halluc_rate": 20.57,
+      "judge_overall": 2.31
     }
   ],
   "samples": {
     "b0_tai": [
       {
-        "sample_id": "Hai_Ba_Trung__figure_page2_0",
+        "sample_id": "Hai_Ba_Trung__figure_page7_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 18.18,
+        "hallucinated_entity_rate": 76.92,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate accurately identifies the image as a historical map with regions like Giao Chỉ, but contains several OCR misreadings and fabrications (e.g., 'Biên Đông', 'Nhà Trang') and hallucinates visual details like black areas.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page11_0",
         "book": "Hai Ba Trung",
         "doc_type": "Picture Book",
         "entity_f1": 100.0,
         "hallucinated_entity_rate": 0.0,
         "judge": {
-          "visual_faithfulness": 5,
-          "historical_factuality": 5,
-          "blind_listening_clarity": 5,
-          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
-          "overall": 5.0
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả của thí sinh có nhiều chi tiết không khớp với ảnh gốc (như 'mặc đồ bảo hộ', 'cây cỏ xanh mướt' trong khi ảnh đen trắng, hay tả sai bối cảnh tranh lịch sử truyền thống), đồng thời tự bịa đặt các yếu tố không có thật.",
+          "overall": 2.33
         }
       },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page19_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate incorrectly describes a black-and-white historical illustration as a colorful painting with a dining table, and contains typos ('tranho') and meta-commentary about image resolution.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page20_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate has severe visual hallucinations (describing white clothes, grey tiled roofs, windows, and brooms) and completely misidentifies the historical context (Native Americans or ethnic minorities instead of Lạc tướng/local leaders from the Hai Ba Trung story).",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page25_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction severely hallucinates visual elements (such as people wearing white ao dai and grey shorts, carrying swords, or holding a weapon) that do not match the black-and-white historical illustration or context, and provides a generic, inaccurate interpretation.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page35_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction contains mixed languages ('Tranh描繪') and includes incorrect visual details like shorts and plows not present in the reference. It captures the general black-and-white style and tropical trees, but suffers from translation/formatting flaws and inaccuracies.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page39_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate prediction severely hallucinates visual elements (tents on elephant backs, horses, masks) that are entirely absent from the actual historical illustration, leading to completely incorrect descriptions.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page41_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate misidentifies the female figure as a man, mixes up clothing details, and contains hallucinations while missing the proper historical context of Trung Trac.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page42_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate misidentifies the historical figures, claiming there is a man standing on the elephant alongside a woman, whereas the context and history (Hai Ba Trung) involve two women leaders riding elephants. It also hallucinates details and includes conversational AI filler ('Chúng tôi nhận ra...').",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page50_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hoàn toàn sai lệch về mặt hình ảnh lẫn lịch sử (mô tả cuộc sống hàng ngày thay vì cảnh chiến đấu/phục kích của nghĩa quân miền núi), đồng thời sử dụng các cụm từ xưng hô không phù hợp như 'chúng tôi'.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page54_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description completely hallucinates elements not present in the black-and-white sketch (such as a sun, a modern window, white curtains, and an antique car) while misidentifying the character and setting. It also includes awkward phrasing and is unsuitable for blind listeners.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate completely hallucinates the visual contents (e.g., lions, sun, ethnic minority daily life) which contradicts the reference of Hai Ba Trung's military procession on elephants, and contains poor formatting for blind users.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_2",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate prediction misidentifies key visual elements (such as mentioning lions instead of dragon architecture and misinterpreting the riders on elephants) and contains hallucinations about prehistoric times, making it factually and visually inaccurate.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page58_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction severely hallucinates visual elements (such as people wearing shorts and face masks, rain, and colorful scenery in a black-and-white historical drawing), contains terrible spelling errors and awkward phrasing, and is completely unusable for a blind student.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page61_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction completely hallucinates the visual scene (describing a 20th-century ethnic parade with ao dai and modern items instead of an ancient ritual with primitive drums and staffs) and contains typos ('tranho', 'diễua').",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page65_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction severely hallucinates the visual content (inventing multiple people wearing green hats, standing rows, competitions) and fails to correctly describe the simple black-and-white illustration of an official seated on a raised dais and a kneeling figure. It also contains awkward phrasing unsuitable for a blind listener.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page66_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate has severe historical hallucinations (wrongly placing it in prehistoric times / 1st century BC instead of 1st century AD context) and makes up unsupported visual details like beaches and women preparing food, while missing the specific shipbuilding and horse-drawn carriage context.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page68_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate contains several visual hallucinations and unnatural/confused phrasing ('trang phục bảo hiểm', 'trên đàn', 'trên lưng của những người trên đàn thì có một con ngựa') and introduces unverified elements like flags and sunlight, while missing the key black-and-white art style and proper military details.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page69_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate has severe visual hallucinations, completely misinterpreting a combat scene on a cliff as people 'welcoming' travelers and waiting in a small boat on a mountain top with a sea. It fails both visual faithfulness and accurate description of the historical context provided.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page70_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction hallucinates many details not present in the black-and-white historical drawing (such as night sky, engines, and poetic sound descriptions), mixes in Chinese characters at the end, and contains awkward formatting unsuitable for TTS.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page73_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate description severely hallucinates modern elements like high-rise buildings and colored flags in a black-and-white historical drawing, and completely misses the actual landscape content.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page78_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate description hallucinates elements (like seawater and incorrect number/actions of figures compared to the reference) and mixes Chinese/foreign characters ('描繪', '白色'), while failing to capture the specific scene described in the reference.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page85_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate description hallucinates modern/absurd elements such as bicycles, doors, screens, tigers, and birds in a traditional historical procession scene, completely failing both visual faithfulness and historical factuality.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page88_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 4,
+          "rationale": "Candidate accurately identifies the general crowd scene and the presence of an elephant (referenced in context as a wooden elephant in the procession), but hallucinates modern elements like 'áo len' and specific clothing details in a historical context, and includes AI conversational filler phrases ('chúng tôi có thể thấy'). The structure is mostly readable for TTS with no markdown, though the historical context is kept somewhat vague.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page91_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinated entirely different image contents (a road, gable house, low resolution excuses) and completely failed to mention Le Chan or Hai Ba Trung temple as shown in the reference and OCR context.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page1_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinates many details not supported by the actual image or context (such as cameras on top of the bridge, a bridge being destroyed, or tunnels), misinterpreting the hydroelectric plant and bridge construction shown in the textbook figure.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page8_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate misses key details like the specific historical event (Japanese troops entering Northeast China, 1931) and introduces unsupported modern elements like face masks. The description is somewhat vague and speculative.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page16_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates multiple unrelated images, such as World War II, Soviet symbols, Kafka, and COVID-19 statistics, bearing no relation to the actual textbook chapter heading image ('Bài 5'). It also includes markdown numbering unsuited for blind listening.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page19_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description contains severe visual hallucinations (e.g., 'khung treo chữ nổi bật trên trời', 'cánh đồng hoa màu sắc rực rỡ') and completely misinterprets the memorial structure and context.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page22_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 50.0,
+        "hallucinated_entity_rate": 10.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate has severe AI conversational meta-text at the end, contains OCR/transcription errors, and is not suitable for a blind student listener.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page31_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate has severe visual hallucinations ('con sừng đỏ', 'ngôi nhà mái ngói màu vàng ấm áp', 'lá cờ đỏ và vàng') that completely mismatch the reference description of a thatched historical site structure in a forest.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page35_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction severely hallucinates modern elements like a tablet, green computer screens, and makes ungrounded claims about the setting, failing both visual and historical accuracy compared to a standard black-and-white historical photo.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page40_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate hallucinates specific details not supported by the image or context (such as holding fresh flowers, footballs, and specific Vietnamese text 'Vì sức mạnh'), and misinterprets the objects being carried. However, it maintains a reasonable descriptive structure for a TTS reader.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page42_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate uses bullet points which are bad for TTS, contains minor visual hallucinations (cars), uses English country name 'Poland' in Vietnamese text, and includes some speculative historical details.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page44_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate captures the general conference setting and people sitting, but hallucinates details like 'rubber trees' and makes awkward phrasing ('chúng tôi có thể thấy'). It correctly identifies it as an important meeting, aligning generally with the NATO founding conference context.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page46_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate description hallucinates nonsensical details like people standing on an elevator, carved window names, and small kilometers, completely failing to accurately describe the historical image of Emperor Hirohito announcing the new constitution in Japan.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page53_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains visual hallucinations (claiming people wear sunglasses and have large microphones) and includes an inappropriate meta-commentary instruction section directed at the AI instead of a proper description for a blind user.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page54_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 46.15,
+        "hallucinated_entity_rate": 57.14,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates the visual elements, dates (such as 1853, 1765, 1665), and colors, bearing no resemblance to the actual reference or OCR context while including conversational AI artifacts.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page55_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates multiple unrelated images (electronic machinery, COVID-19 masks, reading books) that have nothing to do with the actual image of a chapter title banner ('Bài 13') from the textbook context.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page63_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description completely hallucinates the visual content (claiming women are holding hands and wearing face masks/helmets, completely missing the soldier and rural setting described in the reference). It also contains broken formatting/Chinese characters ('似乎') and fails both historical factuality and clarity.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page66_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 24.24,
+        "hallucinated_entity_rate": 42.86,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate mixes up modern cities like Ho Chi Minh City on a 1950 Viet Bac border campaign map and hallucinates visual elements like red question marks. However, it flows reasonably well as spoken text.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page69_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 4,
+          "rationale": "The candidate misidentifies key visual details, stating the men are sitting when the reference notes they are standing around a table, and hallucinates a world map on the wall instead of a general map or document. However, the tone is suitable for blind listeners and captures the general historical meeting context.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page76_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 50.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 4,
+          "rationale": "The candidate prediction severely hallucinates historical facts (claiming it's against the French instead of the US-Diem regime during the Buddhist crisis) and misinterprets the placards and scene context.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page81_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction is a generic refusal/AI boilerplate response that contains no actual description of the image or historical context, making it completely useless for a blind student.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page83_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate prediction completely hallucinates the visual scene (describing tanks as moving fast, a sunny park day, and a large monument, whereas the image shows destroyed tanks burning near a gate). It also contradicts historical facts by claiming the tanks are new and undamaged.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page89_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 80.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description contains severe historical hallucinations (wrong years, fabricated events like 'thành lập Đảng Cộng sản Hồ Chí Minh' in 1972, and nonsense about masks) and poor Vietnamese phrasing unsuitable for blind listening.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page92_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 57.14,
+        "hallucinated_entity_rate": 25.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate description hallucinates numerous objects (Japanese flags, JPY currency, cars, motorbikes) that are completely absent from the actual image, which only shows USD and CNY currency symbols with boxing gloves.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page99_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate is too brief, only stating 'Bài 21' and omitting the description of the visual element and the historical context of Vietnam from 1991 onwards.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page101_2",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate captures the high-angle perspective and the highway structure across water, but includes some imprecise descriptions ('thẳng đứng', 'giữa hai mặt biển') and generic historical commentary without major errors.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page105_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate uses numbered lists and bullet points which violate the clean blind-listening clarity requirement for TTS, and includes minor visual inaccuracies like mentioning a mouse.",
+          "overall": 2.33
+        }
+      }
+    ],
+    "b0_qwen25vl_zeroshot": [
       {
         "sample_id": "Hai_Ba_Trung__figure_page7_0",
         "book": "Hai Ba Trung",
         "doc_type": "Picture Book",
-        "entity_f1": 100.0,
-        "hallucinated_entity_rate": 0.0,
+        "entity_f1": 20.0,
+        "hallucinated_entity_rate": 63.64,
         "judge": {
-          "visual_faithfulness": 5,
-          "historical_factuality": 5,
-          "blind_listening_clarity": 5,
-          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
-          "overall": 5.0
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate includes Chinese characters ('突出轮廓和重要区域') which ruins blind listening clarity, and mixes some layout details, though it correctly identifies the map of Giao Chi.",
+          "overall": 2.67
         }
       },
       {
-        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page45_0",
+        "sample_id": "Hai_Ba_Trung__figure_page11_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate has formatting noise like bullet points and numbering, and contains strange AI artifacts ('áo vá发生的'). It captures the general scene of people fighting a tiger in black and white, but misinterprets some visual details.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page19_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction hallucinates several visual details (children lying under the table, food on a round table, pottery jars) that do not match the reference or historical context, and includes formatting artifacts and redundant structures.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page20_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate has severe hallucinations (misidentifying native American or historical figures as wearing 'nón lá' and traditional Vietnamese long robes) and includes AI conversational artifacts at the end.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page25_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate misidentifies characters (e.g., claiming a woman is sitting on a boat and a child is crying, while missing the boat ritual context) and hallucinates colored trees and houses in a black-and-white illustration.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page35_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate contains several visual hallucinations (e.g., modern concrete walls, maple leaves, yellow banners) not supported by the reference or black-and-white style, and uses unformatted line-by-line fragments that reduce TTS clarity.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page39_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction contains formatting flaws, typos ('tiế chi tiết', 'minh họạ'), and hallucinates details such as '1870' written in the corner and incorrect character descriptions (mentioning 'áo dài' in a prehistoric/ancient tribal jungle context).",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page41_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate misidentifies several visual details (e.g., claiming the character wears a nón lá with grass instead of a feathered turban, and hallucinating text below the image) while offering a somewhat generic interpretation of the black-and-white illustration.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page42_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate misidentifies the central figure (a woman, Hai Ba Trung, as a man), incorrectly mentions modern weapons like guns, and misinterprets the historical context based on the page text.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page50_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains conversational AI boilerplate, severe visual hallucinations (describing color, rivers, and multiple panels that do not exist in the black-and-white historical illustration), and false claims about the absence of text.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page54_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate misidentifies key objects (sword vs fan, pillars/curtains vs window) and hallucinates extraneous details like text, while including conversational meta-commentary at the end.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description is heavily structured with numbered lists and contains typos and filler text (\"Bức tranch\", \"Bất kỳ bố cục nào cũng chưa được đề cập\"). It also provides vague and partially inaccurate details about the visual layout compared to the reference.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_2",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate hallucinates details not present in the reference description, such as a fire-breathing lion and flag holders. However, it maintains a generally acceptable structure for speech.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page58_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate description hallucinates colors (yellow flags, dark middle sections) in a black-and-white image, misinterprets the layout into three horizontal parts, and includes numbering/formatting that lowers listening clarity for blind users.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page61_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinated numerous incorrect visual elements (ao dai, non la, houses, birds, year 1920) completely contradicting the reference sketch of an indigenous ritual on a hill with multiple figures and large barrels.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page65_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description contains heavy formatting with numbered lists and markdown-like elements, and hallucinated numerous visual details completely absent from the black-and-white illustration (such as flags, bows, nón lá, lanterns, and dirt roads). It fails to describe the actual figures on a raised platform and the kneeling person accurately.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page66_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate includes formatting noise like numbered lists and mentions non-existent elements like AO DAI and NON LA in a sketch that depicts ancient historical laborers, while hallucinating sections of the image.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page68_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction severely hallucinates visual elements not present in the image (such as a horse pulling a carriage with flags, officials holding small flags) and misidentifies soldiers with weapons as scholars/officials. It also includes stray characters like '官员s' and formatting artifacts.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page69_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate has severe issues with text generation, including truncation at the end ('untuyệt vời...') and repetitive structural boilerplate. While it correctly identifies the black and white historical battle theme, it hallucinates specific details like a carriage on the left and contains awkward phrasing unsuited for blind listeners.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page70_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate prediction hallucinates specific details like armor, flags, weapons, and swimming on rafts that are not present in the black-and-white line drawing of boats. It also includes mixed language ('严肃') and vague descriptions.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page73_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains structural meta-labels like 'Bản đồ:', 'Tranh vẽ:', and 'Biểu đồ:' which disrupt blind listening, and hallucinates speculative historical links about sea trade without capturing the actual context of Ma Vien's campaign.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page78_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates the visual contents of the image (mentioning a large elephant, a man in ao dai, etc., which do not exist in the reference). It also includes severe formatting issues, repetition loops, and strange text artifacting near the end, making it completely unsuitable for visually impaired students.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page85_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains severe formatting issues (numbered lists with markdown-like elements unsuitable for blind listening), hallucinates modern/incorrect clothing ('váy ngắn, đội nồi đồng'), and misidentifies colors and structural details of the black-and-white illustration.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page88_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction refused to generate a description and instead output an AI boilerplate refusal message, making it completely useless for blind listening or evaluation.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page91_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate includes conversational AI preamble and postamble text, fails to properly describe the monument vs architecture layout, and hallucinates details such as a 3-tiered tiled roof building and a sitting woman instead of a statue.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page1_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains severe AI preambles, hallucinates that the image is from Vietnam in the 1960-1970s (whereas context clearly identifies a hydroelectric/industrial project in the USSR during the 1930s), uses numbered lists which violate clarity rules, and completely misses the actual historical context and visual content provided.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page8_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate hallucinates an entirely different image (a bright pencil drawing with nón lá and flags instead of a black-and-white historical photograph of Japanese troops entering Northeast China), contains conversational AI preambles, and includes formatting noise.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page16_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 66.67,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate response is a generic AI hallucination and conversational filler containing apologies and step-by-step instructions for drawing a chart, completely failing to describe the lesson icon/number shown in the image.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page19_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate includes conversational AI preamble and apologies, violates formatting constraints by failing to provide clean text suitable for blind listening, and poorly describes the memorial monument with inaccurate structural breakdown.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page22_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 33.33,
+        "hallucinated_entity_rate": 61.54,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate includes conversational AI preambles, markdown tables, broken formatting, typos, and severe factual/temporal hallucinations (confusing dates like 1430 and late 19th century, completely mismatching the timeline events from the reference).",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page31_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 50.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains conversational preambles and postambles, and hallucinates fictional elements like text on signs ('Bảo tàng Lịch sử Quốc gia') and painting styles not present in the photograph of the historical site in Tan Trao.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page35_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains conversational AI boilerplate, severe hallucinations about the image content (mixing up a man and a woman, inventing text, chaotic layout breakdown), and incorrect historical facts.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page40_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction hallucinates a conversational AI preamble, gets the image style completely wrong (calling it a drawing instead of a historical photograph), invents details like 'Kingdom of England' flags, rain, and tall buildings, and includes unformatted repetitive text unsuitable for blind listeners.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page42_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains conversational AI filler and apologetic preamble at the beginning and end, making it completely unsuitable for blind listening. It also hallucinates that the historical image is a painting and misidentifies the context as Vietnamese history instead of Poland's Solidarność movement.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page44_0",
         "book": "Lich Su va Dia Li 9",
         "doc_type": "SGK",
         "entity_f1": 100.0,
         "hallucinated_entity_rate": 0.0,
         "judge": {
-          "visual_faithfulness": 5,
-          "historical_factuality": 5,
-          "blind_listening_clarity": 5,
-          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
-          "overall": 5.0
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate refused to provide a description based on a false copyright claim, offering zero useful content for a blind or visually impaired student.",
+          "overall": 1.0
         }
       },
       {
-        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page78_1",
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page46_1",
         "book": "Lich Su va Dia Li 9",
         "doc_type": "SGK",
         "entity_f1": 100.0,
         "hallucinated_entity_rate": 0.0,
         "judge": {
-          "visual_faithfulness": 5,
-          "historical_factuality": 5,
-          "blind_listening_clarity": 5,
-          "rationale": "Strong historical entity alignment (f1=100.0%); clean tts-ready vietnamese phrasing.",
-          "overall": 5.0
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate refused to answer and provided an unhelpful conversational AI boilerplate response instead of describing the image.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page53_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate model gave a refusal response instead of describing the historical image, making it completely useless for blind listening.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page54_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate hallucinated the entire content, claiming it is a Vietnamese history chart with generic structure and conversational AI filler, completely missing the actual timeline diagram of ASEAN from the reference and OCR.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page55_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 62.5,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates a non-existent chart with fabricated historical dates and content instead of describing the actual image (a simple lesson title sign for Bài 13), and includes conversational AI disclaimers unsuitable for blind listeners.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page63_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate provides a refusal response instead of describing the image, making it completely useless for blind students.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page66_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 35.29,
+        "hallucinated_entity_rate": 12.5,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate mixes English terms (Dotted line, Straight lines with dots) and contains severe historical hallucinations regarding Chinese control and military presence on a Vietnamese historical map of the 1950 Border Campaign. The formatting includes numbered lists and headings which are unsuitable for blind listening clarity.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page69_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate completely hallucinates a colorful strategic map while the image actually depicts a black-and-white photograph of military figures working around a desk. It also includes conversational AI filler at the beginning and bullet points, failing all criteria.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page76_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 25.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate includes an AI conversational preamble, uses Chinese/foreign character mixing (标语牌), and hallucinates visual elements such as a red flag with a yellow star and playing cards that are not in the reference.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page81_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate model gave a canned refusal response instead of describing the historical image.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page83_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates the contents of the image (mentioning a tiger and multiple small panels) and includes an AI conversational preamble, making it entirely useless and unfaithful.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page89_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 33.33,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate hallucinates an Asian traditional painting with animals and deities, completely missing the actual photograph of a formal political conference, and contains conversational filler and markdown numbering.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page92_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 66.67,
+        "hallucinated_entity_rate": 50.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction hallucinates complex battle scenes (armies, seas, land defense) that do not exist in the simple 3D graphic of currency symbols and boxing gloves, contains AI conversational filler, and uses rigid bullet points.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page99_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate refused to describe the image, giving a boilerplate AI refusal response instead of evaluating the visual or historical context.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page101_2",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 80.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction completely hallucinates a map of Vietnam with various colored regions and borders, whereas the actual image shows a highway running through a wetland. It also includes conversational AI boilerplate text.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page105_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate completely hallucinates an entirely different image (a map of Vietnam) instead of describing the two computer models in the reference, and includes unwanted AI conversational filler.",
+          "overall": 1.0
+        }
+      }
+    ],
+    "e2_ban": [
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page7_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 23.08,
+        "hallucinated_entity_rate": 70.59,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the visual content and historical names of the map reasonably well, but includes formatting artifacts like bullet points and unhelpful conversational phrases at the beginning and end, making it less suitable for blind listening.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page11_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate accurately describes the black and white illustration of men fighting a tiger in a rugged environment. However, it retains structural bullet points and introductory headers that slightly detract from pure text-to-speech clarity.",
+          "overall": 3.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page19_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate has severe formatting and structural issues (truncated text, includes section headers and markdown-like labels), hallucinates details like modern short skirts and little boys instead of historical figures like Lac Tuong, and fails TTS friendliness guidelines.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page20_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate includes heavy formatting sections (Mô tả tổng quan, etc.), misidentifies characters (e.g., claiming one is a woman, misidentifying Native American clothing elements in a Vietnamese historical context), and hallucinates details not supported by the context.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page25_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description captures the black-and-white illustration style and general group setting around a boat, but introduces several hallucinations (e.g., mentioning women/phụ nữ while the reference and image depict indigenous men performing a ritual/funeral for the father, and some mixed English-Vietnamese phrasing like 'looks like'). It also retains some structural formatting noise.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page35_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Mô tả bám sát hình ảnh gốc nhưng có chút mâu thuẫn về màu sắc (nói ảnh đen trắng nhưng lại miêu tả quần áo có màu nâu, xanh lá, vàng) và chứa một số từ ngữ rườm rà, chưa tối ưu cho người khiếm thị.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page39_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinated a rural dwelling with stone foundations and women/children, missing the military/raiding forest context with weapons and elephants transporting troops described in the reference.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page41_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate captures some general visual elements like the woman holding a sword and wearing traditional clothing, but misidentifies the figure as a man initially and uses a numbered list format with markdown headers which degrades the blind listening experience.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page42_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate misidentifies the central leader as a man instead of a woman (Hai Ba Trung context), contains structural formatting and repetition typical of automated text generation, and misses key historical nuance despite catching the general scene of an army with an elephant.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page50_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate accurately captures the general black-and-white mountain climbing scene and includes the OCR text, but hallucinates specific details like ropes and women, and suffers from mixed character encoding issues (e.g., 'đùи', 'tr力', '石头').",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page54_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description includes formatting noise like headings, and contradicts the reference and context by misidentifying Tô Định's actions and posture (claiming he is bowing respectfully instead of frantically cutting his hair and fleeing in panic). It also includes introductory/concluding filler text.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains formatting noise, mixed languages (e.g., '前进'), and hallucinates details not present in the black-and-white image (like green and brown colors, and stone lions). It also misidentifies the figures on the elephants.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_2",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the general scene (elephants, people on back, black and white sketch), but includes formatting structures and minor hallucinations such as mentioning guns and kimono-like clothing which are not in the reference.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page58_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate provides a detailed visual description of the black-and-white illustration of an elephant army, consistent with the context of the Trung Sisters uprising. However, it includes slight formatting and structural elements that are less ideal for blind listening (such as bullet-like headers and conversational closing remarks), though it remains generally clear.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page61_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains formatting noise (headers like 'Mô tả tổng quan:') and hallucinated details such as modern clothing ('áo sơ mi'), conflicting with the reference and black-and-white sketch context.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page65_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate includes structural formatting noise, awkward line breaks, and formatting labels unsuited for text-to-speech, while misinterpreting several visual details compared to the reference image.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page66_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate accurately describes the black-and-white sketch of boat building and horse carriages matching the page context, but includes unwanted formatting headers like 'Mô tả tổng quan:' and cuts off at the end, making it less than ideal for blind listening.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page68_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Mô tả hình ảnh khá chi tiết và sát với tranh minh họa đen trắng về đoàn quân thời Hai Bà Trưng, nhưng phần chữ mở đầu và kết thúc (như 'Mô tả tổng quan:', 'Hy vọng mô tả này...') chứa các định dạng không phù hợp cho người khiếm thị nghe qua trình đọc màn hình.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page69_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate misinterprets the rock cliff combat scene, hallucinating a destroyed carriage and modern tropes like mercenaries. It also introduces color inconsistencies ('màu xanh đậm', 'màu xanh lá cây') for a black-and-white illustration. However, it captures the overall aggressive conflict theme.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page70_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description suffers from severe text corruption and repetition near the end (mixing Chinese characters and coordinate-like strings), making it completely unsuitable for blind listening. While the visual interpretation is generally acceptable, the formatting failure ruins the output.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page73_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate includes markdown headers and formatting which is poor for blind listening clarity, cuts off abruptly at the end, and hallucinates colors like 'cờ đỏ vàng' in a black-and-white sketch.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page78_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinated major non-existent elements like an elephant and mistook wounded men for women, containing Chinese character artifacts and failing both visually and historically.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page85_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction hallucinates a horse-drawn carriage ('xe ngựa') instead of a traditional palanquin/boat float depicted in the reference and context, misidentifies dragon carvings as snakes, includes formatting headers like 'Mô tả tổng quan:', and mixes foreign characters ('穿动').",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page88_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate hallucinates modern clothing like shorts and skirts in a historical context, misidentifies elements like a wooden elephant procession as a decorated horse carriage, and retains formatting noise/unnatural list structures.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page91_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả có cố gắng bám sát nội dung ảnh về bức tượng Lê Chân nhưng mắc lỗi OCR khá nhiều ở phần chú thích (Lê Châu, đền thọ, Phụ tử) và dùng từ ngữ diễn đạt chưa thực sự tự nhiên cho người khiếm thị.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page1_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate correctly identifies the hydroelectric/construction theme from the context, but hallucinates specific text like 'VICTOR' in Spanish and includes structural formatting (bullet points, greetings/closings) which violates text-to-speech clarity guidelines.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page8_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả của thí sinh có phần cấu trúc tạm ổn nhưng mắc một số lỗi về chi tiết trang phục và thiếu thông tin lịch sử chính xác từ ngữ cảnh trang sách (quân Nhật tiến vào Đông Bắc Trung Quốc 1931). Có ký tự lạ như 'quân服'.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page16_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the general layout of the textbook icon ('Bài 5') and colors, but includes structural formatting artifacts ('Bối cảnh và đối tượng chính:', bullet points) and minor visual inaccuracies (describing the orange stripes as a curved line running along the bottom). The clarity is impacted by the use of structural headings rather than natural spoken Vietnamese.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page19_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate contains foreign language text mixed into the description, has awkward formatting and transcription errors for the monument text, and introduces irrelevant historical context compared to the actual memorial image.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page22_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 18.18,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate provides a very basic, incomplete description that cuts off mid-sentence, mentions incorrect color details, and fails to list the actual historical events on the timeline.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page31_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures some general visual elements like a thatched structure, trees, and a sign, but misidentifies the flag and hallucinates text like 'Tháp Chùa'. It also includes formatting artifacts and awkward structure, making it less suitable for blind listeners.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page35_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description completely hallucinates visual elements, swapping a male speaker in a black suit with a woman wearing conflicting outfits (a white shirt, purple pants, a hat, and a black suit all at once), and contains formatting noise unsuitable for blind listeners.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page40_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description captures the general scene of a black-and-white stadium event well, but contains mixed language fragments (Chinese characters 'Các女生们正在进行游行') which violate clear Vietnamese TTS requirements, and includes minor Markdown formatting.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page42_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate contains structural formatting markers and redundant sections which lower clarity for blind listeners, though it captures the general visual elements of the Solidarity protest in Poland.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page44_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains mixed Vietnamese and foreign characters (e.g., '摆放', '凭'), structured markdown headers, and hallucinates details like 'khăn rằn' not present in a formal diplomatic conference setting like the NATO founding.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page46_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate misidentifies key elements of the historical image, missing the context provided in the OCR ('Thiên hoàng Hi-rô-hi-tô công bố Hiến pháp mới ở Nhật Bản') and hallucinating details like a 'ban thờ' (altar) and colored decorations in a black-and-white photo. It also includes formatting artifacts like headers and bullet-like sections which are less than ideal for TTS.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page53_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate hallucinates entirely incorrect visual details, such as Japanese traditional robes and headwear, which completely contradicts the actual imagery of modern men in Western suits signing documents.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page54_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 10.0,
+        "hallucinated_entity_rate": 78.57,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description contains severe historical hallucinations, incorrectly altering dates and facts (e.g., changing ASEAN founding from August 1967 to 1965/1970, Bali Declaration to 1766/1996, Brunei joining to 1954, etc.). It also has formatting artifacts and spelling errors.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page55_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Mô tả hình ảnh khá chi tiết nhưng chứa văn bản hội thoại thừa ở cuối (hy vọng mô tả này đầy đủ...) và cấu trúc phân mục giống AI, làm giảm chất lượng nghe cho người khiếm thị.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page63_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description hallucinates color details in a black-and-white photo (mentioning purple, green, blue), includes foreign/broken text ('vẻ удовлетворенности', 'like'), and uses a structured template with markdown-style headings which is suboptimal for blind listening.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page66_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 26.67,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate has severe formatting noise and bullet points (unsuitable for TTS), mixes in incorrect locations like Hanoi/Hai Phong, and includes hallucinated details, failing both visual and historical accuracy against the context of the 1950 Border Campaign map.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page69_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction introduces several hallucinations, such as claiming the men are sitting around a table and wearing Chinese military uniforms, whereas the reference shows them standing around a desk examining papers (likely Vietnamese leaders given the textbook context on 1951-1953 resistance). It also includes awkward formatting and conversational filler at the end.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page76_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate includes formatting labels like 'Mô tả tổng quan:' and cuts off abruptly at the end, making it less suitable for blind listening. However, it captures the general content of a historical protest image.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page81_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains structural headers and formatting like 'Mô tả tổng quan:', which violates the blind listening clarity rule against Markdown and structured labels. It also hallucinates mountains and a 'TTXVN' watermark that are not supported by the reference description.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page83_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate contains formatting noise and markdown headings which are bad for TTS, hallucinates that the tanks are moving or just being watched by civilians with denim/cotton clothing, and includes mixed Chinese characters ('xe坦克').",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page89_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction hallucinates specific details like 'áo dài, khăn rằn' and misinterprets elements like the sign text and crowd actions, while including formatting noise (bullet points and headers) which violates blind listening clarity.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page92_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 80.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction severely hallucinates visual elements (such as baseballs, belts, and specific colored logos) that do not match the reference or context, and cuts off mid-sentence while containing formatting noise.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page99_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate breaks down the text awkwardly ('Bài' and '21' as separate rows instead of 'Bài 21') and includes robotic layout descriptions and meta-commentary, making it poorly suited for a blind student listening to a screen reader.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page101_2",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate hallucinates details like white sandy beaches, blue ocean water, stairs, and text ('dulichonline') which do not match the reference describing a wetland with dark brown and green water. It also includes structured markdown headings and formatting that is not ideal for blind listening.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page105_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the general comparison between a classic and modern computer, but includes minor visual inaccuracies (e.g., calling the CRT screen dark blue instead of light grey) and includes awkward boilerplate phrases like 'Trang phục và tư thế: Không có con người' which are unsuitable for blind listening.",
+          "overall": 3.0
+        }
+      }
+    ],
+    "e3_ban": [
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page7_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 5.41,
+        "hallucinated_entity_rate": 95.38,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate captures that the image is a historical map of Giao Chi, but it deteriorates into a chaotic, repetitive list of misidentified river and place names and ends abruptly with a hanging quote, making it completely unsuitable for blind listening.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page11_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate provides a mostly faithful description of the black-and-white illustration showing a tiger attacking people in a jungle, but it abruptly cuts off at the end and retains structural bullet/heading labels rather than being optimized for fluid blind listening.",
+          "overall": 3.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page19_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate provides a decent general description of the black-and-white illustration, but includes some formatting noise (headings/labels) which affects blind listening clarity, and cuts off mid-sentence.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page20_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction suffers from severe historical hallucinations by describing Native American figures/costumes in a book about Hai Ba Trung, and contains broken formatting/Chinese characters ('用来'). Furthermore, the description cuts off at the end and uses Markdown headings which are bad for blind listening.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page25_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả của ứng viên nắm bắt được bức tranh đen trắng và nhóm người bên chiếc thuyền, nhưng bị cắt cụt ở cuối và chứa một số chi tiết suy đoán về chất liệu vải chưa thực sự chính xác.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page35_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate description is cut off at the end and uses some formatting labels (Mô tả tổng quan, Đối tượng chính) which reduce listening clarity for TTS. It captures the general black-and-white sketch scene well, though with minor contradictions about whether they are moving or standing.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page39_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction severely hallucinates complex architectural structures and settlements that do not exist in the reference image (which depicts a jungle scene with elephants and rebels), and the text cuts off abruptly.",
+          "overall": 1.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page41_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains structural markdown formatting, confusing gender mix-ups ('người đàn ông trẻ tuổi, có lẽ là gái'), and typos (foreign script mixing like '羽毛', 'tạoi', 'cánh tayı'), making it poor for blind listening clarity.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page42_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate prediction misidentifies the central figure as a man instead of a woman (Hai Ba Trung), leading to a significant historical and visual error. The description also abruptly cuts off at the end.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page50_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction hallucinates colors and details not present in the black-and-white illustration (such as red and yellow balls) and cuts off mid-sentence, making it poor for blind listeners.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page54_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description is cut off at the end and mixes some details incorrectly (mentioning a green color in a black and white sketch, and talking about two scarves), but captures the general black-and-white sketch style and indoor setting. It includes formatting labels and abruptly ends, making it less suitable for blind listeners.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Candidate contains hallucinated details (e.g. elephant standing on a carriage) and ends abruptly with an incomplete sentence ('Màu sắc: Hình').",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page57_2",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description contains hallucinations (e.g., soldiers on a small boat, unknown English word), uses Markdown headings that are bad for blind listeners, and cuts off mid-sentence at the end.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page58_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The description captures the black-and-white sketch of an army on elephants well, but cuts off abruptly at the end and uses some formatting labels like 'Mô tả tổng quan:' which are less ideal for blind listening.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page61_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate misinterprets the scene as a crowded street or rural path with people wearing ao dai and holding swords, whereas the reference describes an ancient indigenous ritual on a hill with drums, staffs, and simple hide garments. It also cuts off abruptly at the end.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page65_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction includes severe formatting noise with labels like 'Mô tả tổng quan:' and bullet points, failing the blind listening clarity criterion. It also contains visual inaccuracies and hallucinations (e.g., holding swords instead of staff, standing instead of sitting) and minor historical confusion regarding the context.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page66_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the general scene of boat-building and transport in a black-and-white sketch, but includes structural formatting and awkward phrasing like 'xe buôn' and incomplete text at the end ('Chữ... Không có chữ nào được hi'), which lowers its listening clarity.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page68_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction cuts off mid-sentence at the end ('Màu sắc: Hình') and hallucinates details not supported by the reference or context, such as three older people surrounded by a wooden fence, while providing formatting noise suitable for TTS.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page69_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate captures a general black-and-white battle/chaos scene from the illustration, but cuts off abruptly at the end, includes mild layout inaccuracies, and retains some heading labels that hurt listening clarity.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page70_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate description captures a black and white sketch of boats on water, but hallucinates specific architectural details like multi-levels, windows, and dome roofs, and contains an untranslated English phrase ('like'). It generally aligns with the context of naval warfare during the Hai Ba Trung era.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page73_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate accurately describes the black and white drawing of boats and a coastal settlement, but it cuts off abruptly at the end and uses formatting headers that reduce blind listening clarity.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page78_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction completely hallucinates elements (elephants, ice, temples, chaos) that are entirely absent from both the reference description and the historical context of the page.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page85_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate hallucinates details not present in the black-and-white illustration (such as yellow-brown colors for a carriage) and misidentifies a boat/dragon float structure as a horse carriage, while also breaking formatting rules with Markdown headers and unfinished text.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page88_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction hallucinates modern elements like a minibus and cotton clothes, and contains structural formatting that is slightly noisy for TTS, though it captures the general crowd and elephant theme.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Hai_Ba_Trung__figure_page91_0",
+        "book": "Hai Ba Trung",
+        "doc_type": "Picture Book",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate incorrectly identifies the statue as a Buddha statue instead of General Le Chan, hallucinates a landscape with low hills, and is cut off at the end. It fails both visual and historical accuracy compared to the reference and context.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page1_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains mixed languages (Chinese and English phrases like '是黑色和白色', 'while') and severe markdown/formatting artifacts, making it unsuitable for blind listeners. It also misinterprets some visual elements compared to the actual context of a 1930s Soviet hydroelectric plant.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page8_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả của candidate bịa đặt các chi tiết sai lệch về trang vũ khí (cung tên, kiếm, áo giáp) trong khi thực tế ảnh chụp lính hiện đại thế kỷ 20 cầm súng trường. Đồng thời phần văn bản chứa các định dạng gạch đầu dòng và lời chào cuối câu không phù hợp cho người khiếm thị.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page16_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate incorrectly describes the layout of the lesson icon (confusing the text 'Bài' and number '5'), but correctly notes the lack of human figures and general colors.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page19_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate misinterprets the memorial structure as a curved gate and hallucinates incorrect text and objects like benches, failing to capture the historical context of the Tan Viet Revolutionary Party monument.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page22_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 12.5,
+        "hallucinated_entity_rate": 33.33,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate has severe visual hallucinations and historical errors, mentioning nonsense dates like '8 tháng 1729' and '6 tháng 1930', while including formatting noise.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page31_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description hallucinates architectural features such as tiled roofs and wooden benches, completely missing the actual round thatched-roof structure (lán Nà Nưa) described in the reference. It also includes Markdown formatting and gets cut off at the end, failing the clarity and natural spoken Vietnamese criteria.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page35_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "Candidate contains severe formatting/OCR noise (foreign characters like '副 kính', incomplete ending sentence), hallucinates sitting posture and food box details, and uses markdown formatting which violates clarity guidelines.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page40_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate describes the general scene of a sports/ceremonial event with people marching, but cuts off abruptly at the end ('Hình'). It also introduces formatting headers like 'Mô tả tổng quan:' which violates clarity guidelines.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page42_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate has some formatting noise and broken Chinese characters at the end ('是'), uses bullet points and section headers making it poor for TTS, though it correctly identifies the Solidarność protest.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page44_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate is incomplete and cuts off abruptly. It identifies a formal meeting/presentation context correctly, but includes several descriptive inaccuracies (like people sitting around a work desk on both sides) compared to the reference and historical context of the NATO founding conference. It also contains minor structural formatting artifacts.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page46_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate misidentifies the historic context (Japan's Constitution promulgation or Emperor Hirohito) and includes formatting clutter like bullet points and incomplete sections, violating clarity guidelines.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page53_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 50.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate provides a partial description cut off at the end and hallucinates specific national flags (France, UK, Germany, USA) not supported by the reference, while containing formatting markers like headers.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page54_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 28.57,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate captures the general nature of the timeline diagram about ASEAN but introduces significant OCR/text errors (e.g., misinterpreting dates into random numbers, mixing English 'of' with Vietnamese) and retains some formatting clutter. Historical names and events are partially distorted due to recognition errors.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page55_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description is overly verbose, fragmented with bullet-like sections (\"Bối cảnh:\", \"Màu sắc:\", \"Chữ:\"), and mixes English words (\"and\") into the Vietnamese text, making it poor for blind listening clarity. It also misinterprets some layout details.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page63_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate description mixes Chinese characters ('盒中') and provides incorrect details about people holding grass and flags, failing to accurately capture the historical image context of a military-civilian interaction in Viet Bac.",
+          "overall": 2.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page66_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 5.88,
+        "hallucinated_entity_rate": 75.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate description contains hallucinations (confusing northern Vietnam with the Mekong Delta), mixes foreign characters (Chinese script in the middle of a Vietnamese sentence), uses awkward formatting, and abruptly cuts off at the end.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page69_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 1,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate prediction severely hallucinates visual elements (describing people sitting, wearing white shirts, yellow shirts, women, and sitting on the floor with weapons, while the reference shows standing men in military/worker attire around a desk with documents). It also contains markdown formatting which is unsuitable for blind listening clarity.",
+          "overall": 1.33
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page76_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate description is incomplete and cuts off mid-sentence. It misses key elements like the protest nature of the crowd, religious figures, and the accurate context of the historical period, while introducing hallucinated details like a sign on a tall pillar.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page81_1",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 1,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate incorrectly identifies a rocket as an airplane, hallucinates blue clouds in a black-and-white photo, and gets cut off at the end. It also fails to connect to the historical context provided.",
+          "overall": 1.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page83_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "Candidate includes structural headings and formatting which is not ideal for blind listening, and gets cut off abruptly at the end. It also misidentifies the number and state of the tanks slightly compared to the reference.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page89_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 25.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 1,
+          "rationale": "The candidate prediction contains heavy markdown formatting and conversational filler, which violates blind listening clarity guidelines. It also hallucinates details like 'red-black cloth' and mixed descriptions of people standing around a round table versus sitting in rows, leading to low visual faithfulness.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page92_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 80.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 2,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate incorrectly identifies the Chinese currency symbol (CNY) as Japanese Yen (JPY) and hallucinates wooden blocks and black-and-red colors instead of the actual blue-and-red design. It also includes markdown headers and bullet points which disrupt blind listening clarity.",
+          "overall": 2.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page99_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 2,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 3,
+          "rationale": "The candidate incorrectly describes the text layout ('Bài' larger than '21') and misses specific color border details mentioned in the reference, but maintains reasonable clarity for TTS without markdown.",
+          "overall": 2.67
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page101_2",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 100.0,
+        "hallucinated_entity_rate": 0.0,
+        "judge": {
+          "visual_faithfulness": 4,
+          "historical_factuality": 3,
+          "blind_listening_clarity": 2,
+          "rationale": "The candidate accurately describes the aerial view of a highway crossing a wetland/water body, though it uses the unnatural term \"đường băng\" instead of highway. It contains structural formatting like section headers that are suboptimal for blind listening clarity, but avoids severe hallucinations.",
+          "overall": 3.0
+        }
+      },
+      {
+        "sample_id": "Lich_Su_va_Dia_Li_9__figure_page105_0",
+        "book": "Lich Su va Dia Li 9",
+        "doc_type": "SGK",
+        "entity_f1": 0.0,
+        "hallucinated_entity_rate": 100.0,
+        "judge": {
+          "visual_faithfulness": 3,
+          "historical_factuality": 4,
+          "blind_listening_clarity": 3,
+          "rationale": "Mô tả candidate nhận diện tương đối tốt hai thiết bị (máy tính cổ và Surface hiện đại), nhưng có một số suy đoán chưa chính xác về chất liệu (gỗ, ổ cứng) và chi tiết màn hình (mây xanh thay vì sa mạc). Văn phong dùng được cho người khiếm thị nhưng cấu trúc còn hơi lủng củng.",
+          "overall": 3.33
         }
       }
     ]

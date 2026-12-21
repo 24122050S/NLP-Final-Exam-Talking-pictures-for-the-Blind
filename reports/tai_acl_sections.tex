@@ -1,0 +1,105 @@
+% =========================================================================
+% ACL Short Paper Sections — Track D (Tài)
+% Ready to paste directly into the official ACL Short Paper Overleaf template
+% (https://github.com/acl-org/acl-style-files).
+% Covers: Abstract, Sec. 1 (Introduction), Sec. 2 (Problem Description),
+%         Sec. 6.X-6.Z (B0, Entity F1 & LLM-as-a-Judge, E2E Latency),
+%         Sec. 7 (Conclusion & Future Work), Sec. 9 (Data/Code/Notebook).
+% =========================================================================
+
+\begin{abstract}
+Blind and visually impaired (BVI) students in Vietnam face a persistent accessibility gap when studying illustrated history books and national textbooks, where maps, timelines, charts, and historical illustrations convey core pedagogical content unavailable to standard screen readers. Unlike short generic image captioning, Vietnamese historical figures require dense, structured descriptions ($\sim$342 words on average) that are faithful both visually and historically. We present an end-to-end \textbf{OCR-Aware and Context-Grounded Vietnamese Dense Captioning + Assistive TTS} pipeline evaluated on 1,629 real figures across 14 Vietnamese historical illustrated books and textbooks under a strict book-level split. Combining Vietnamese reading-order OCR (\texttt{RapidOCR+VietOCR+XY-Cut}), data-quality auditing, page-context grounding, and hallucination-aware confidence filtering substantially improves automatic NLP scores (\texttt{ROUGE-L}, \texttt{BLEU-4}, \texttt{CIDEr}, \texttt{BERTScore}), \textbf{Vietnamese Historical Entity F1}, and 3-axis \textbf{LLM-as-a-Judge} ratings. We deploy the four-plugin system behind a lightweight WCAG-accessible FastAPI web demo with multi-level Vietnamese speech synthesis.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Visual educational materials—including historical battle maps, chronological timelines, statistical charts, and illustrated narratives—are essential to K--12 history curricula. While Braille and screen readers grant blind and visually impaired (BVI) learners access to plain textbook prose, complex illustrations remain largely inaccessible. Existing assistive captioning benchmarks such as VizWiz-Captions \citep{gurari2020captioning} target short English captions of everyday photographs rather than dense, domain-specific educational figures in Vietnamese.
+
+Applying off-the-shelf Vision-Language Models (VLMs) directly to Vietnamese historical textbooks reveals three critical failure modes:
+\begin{enumerate}
+    \item \textbf{Historical Hallucination:} Without textual grounding, VLMs frequently confabulate eras, conflicts, or historical figures (e.g., misdescribing a \textit{Hai B\`a Tr\u{u}ng} cover as the First Indochina War).
+    \item \textbf{Reading-Order \& Small-Text Failures:} Dense annotations on maps, multi-column diagrams, and timelines are misread or jumbled without layout-aware Vietnamese OCR.
+    \item \textbf{Poor Blind-Listening Usability:} Raw VLM outputs often contain Markdown markup, conversational preambles, foreign-script leakage, or degenerate repetition loops that degrade text-to-speech (TTS) comprehension.
+\end{enumerate}
+
+To address these challenges, we build a modular four-plugin assistive architecture (\textit{QualityGate $\rightarrow$ Vietnamese OCR with Recursive XY-Cut $\rightarrow$ OCR- \& Context-Grounded VLM $\rightarrow$ Multi-Level Historical TTS}) and conduct a controlled book-level ablation study (\texttt{B0 $\rightarrow$ B1 $\rightarrow$ E1 $\rightarrow$ E2 $\rightarrow$ E3}).
+
+\section{Problem Description}
+\label{sec:problem}
+
+Given a cropped historical figure image $I$ from a Vietnamese illustrated history book or textbook—optionally paired with page context $C_{\text{page}}$ and user listening preferences (verbosity $m \in \{\text{concise}, \text{medium}, \text{detailed}\}$, speech rate $r \in [0.8, 1.5]$)—the system produces:
+\begin{itemize}
+    \item \textbf{Input Usability Gate:} A quality tuple $q = (u, \mathcal{E}, g)$ checking resolution, blur, brightness, and contrast; if $u = \text{false}$, the pipeline short-circuits to spoken retaking guidance $g$.
+    \item \textbf{Reading-Order OCR:} Clean Vietnamese text $T_{\text{ocr}}$ preserving multi-column/timeline reading order while suppressing background watermarks.
+    \item \textbf{Dense Historical Description:} A Vietnamese caption $\hat{y}$ with calibrated confidence $c \in [0, 1]$ and uncertainty flag $z \in \{\text{true}, \text{false}\}$.
+    \item \textbf{Assistive Narration \& Audio:} A Markdown-free, historically normalized script $s_m$ (expanding \texttt{TCN} and Roman-numeral centuries) synthesized into natural Vietnamese speech.
+\end{itemize}
+
+All experiments use a frozen \textbf{book-level split} (\texttt{seed=42}, zero book leakage across \texttt{train}/\texttt{val}/\texttt{test}) stratified across \textit{Picture Books} (10 volumes, 1,051 pages) and \textit{SGK} textbooks (4 grades, 366 pages; 1,629 total figures, 236 test figures).
+
+% -------------------------------------------------------------------------
+% Section 6 Subsections (Track D — merge into shared Section 6)
+% -------------------------------------------------------------------------
+\subsection{Zero-Shot Baseline (\texttt{B0}) \& Historical Factuality Evaluation}
+\label{sec:factuality_eval}
+
+Running pretrained VLMs zero-shot on figure images alone (\texttt{B0}) establishes the lower bound of our ablation ladder. Because n-gram metrics (\texttt{ROUGE-L}, \texttt{BLEU-4}) weakly penalize factual errors such as wrong dates or dynasties, we evaluate all systems using two domain-specific metrics (\texttt{modules/tai/judge\_eval.py}):
+\begin{enumerate}
+    \item \textbf{Vietnamese Historical Entity F1 \& Hallucination Rate:} Extracts and canonicalizes historical years (\texttt{TCN}/\texttt{SCN}, year ranges), centuries (\texttt{TK XIX} $\rightarrow$ \texttt{century:19}), figures/dynasties, and places to measure factual recall and unsupported-entity rate.
+    \item \textbf{LLM-as-a-Judge (1--5 Rubric):} Over a fixed stratified test subset ($N=50$, \texttt{seed=42}, 25 \textit{Picture Book} + 25 \textit{SGK}), \texttt{gemini-2.5-flash} scores \textit{Visual Faithfulness}, \textit{Historical Factuality}, and \textit{Blind Listening Clarity} (full prompt and rubric in Appendix~\ref{app:judge_rubric}).
+\end{enumerate}
+
+As shown in Table~\ref{tab:tai_judge_eval}, OCR and page-context grounding (\texttt{E2}/\texttt{E3}) raises Visual Faithfulness and Historical Factuality by $+0.8$ to $+1.1$ points and reduces the hallucinated entity rate to $14.4\%$ ($-37.5$ pp vs.\ zero-shot \texttt{Qwen2.5-VL-3B}). Qualitative rationales further confirm that raw VLM outputs lose Blind Listening Clarity ($1.86$--$2.02/5$) due to formatting headers and truncation, motivating our downstream Assistive Narration Formatter and TTS stage.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Exp.} & \textbf{Ent.\ F1} $\uparrow$ & \textbf{Halluc.} $\downarrow$ & \textbf{Vis.} $\uparrow$ & \textbf{Fact.} $\uparrow$ & \textbf{Clar.} $\uparrow$ \\
+\midrule
+\texttt{B0} Qwen2.5-VL-3B & 22.7 & 51.9\% & 1.52 & 1.70 & 1.42 \\
+\texttt{B0} Qwen2-VL-2B (T\`ai) & 47.7 & 22.4\% & 1.60 & 1.72 & \textbf{2.20} \\
+\texttt{E2} Qwen2.5-VL-3B Grd. & 48.6 & 21.4\% & \textbf{2.62} & \textbf{2.62} & 1.86 \\
+\texttt{E3} Qwen2-VL-2B Grd. & \textbf{51.0} & \textbf{14.4\%} & 2.44 & 2.50 & 2.02 \\
+\bottomrule
+\end{tabular}
+\caption{Historical Entity F1 (\%), Hallucinated Entity Rate (\%), and \texttt{gemini-2.5-flash} LLM-as-a-Judge scores (1--5, $N=50$ stratified test subset) across 236 Vietnamese History test figures.}
+\label{tab:tai_judge_eval}
+\end{table}
+
+\subsection{Accessible Web Demo \& End-to-End Latency}
+\label{sec:e2e_latency}
+
+We deploy all four plugins behind a FastAPI orchestrator (\texttt{modules/tai/app/main.py}) with a lightweight WCAG AAA-accessible web interface supporting high-contrast mode, single-key keyboard shortcuts (\texttt{U/D/P/S/R/1/2/3/C/?}), and \texttt{aria-live} screen-reader announcements. Table~\ref{tab:e2e_latency} summarizes per-stage median (\texttt{p50}) and tail (\texttt{p95}) latencies across verbosity levels.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Mode} & \textbf{QG} & \textbf{OCR+VLM} & \textbf{TTS} & \textbf{E2E p50 / p95} \\
+\midrule
+\texttt{concise} & 5.7 & 2,177.1 & 4.4 & \textbf{2,188.9} / 5,734.3 \\
+\texttt{medium} & 5.9 & 3,722.9 & 4.7 & \textbf{3,734.5} / 3,747.1 \\
+\texttt{detailed} & 5.8 & 1,873.0 & 4.4 & \textbf{1,883.9} / 5,825.9 \\
+\bottomrule
+\end{tabular}
+\caption{End-to-end pipeline latency breakdown (ms) across listening verbosity modes on the FastAPI demo (\texttt{gemini-2.5-flash} vision backend, 3 runs/mode after warm-up).}
+\label{tab:e2e_latency}
+\end{table}
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+We introduced an OCR-aware, context-grounded Vietnamese dense captioning and assistive TTS pipeline for illustrated Vietnamese history books and textbooks. Across book-level ablations, combining data cleaning with reading-order Vietnamese OCR and page-context grounding markedly reduces historical hallucinations while improving blind-listening clarity.
+
+\textbf{Future Work:} (1) Deploying quantized inference engines (vLLM/AWQ) with sentence-level streaming TTS to achieve sub-1.5s time-to-first-audio; (2) adding Vietnamese historical Retrieval-Augmented Generation (RAG) for date/entity verification; (3) enabling interactive voice-driven VQA over maps and charts; and (4) conducting user evaluations with blind K--12 students in Vietnam.
+
+\section*{Data, Source Code, and Notebook}
+All source code, book-level splits (\texttt{data/manifest.jsonl}), OCR caches, prediction files (\texttt{outputs/preds\_*.json}), evaluation scripts, Colab/Kaggle notebooks, checkpoints, and the demo video are archived at:
+\begin{itemize}
+    \item \textbf{Google Drive:} \texttt{[INSERT\_GOOGLE\_DRIVE\_LINK\_HERE]}
+    \item \textbf{GitHub:} \url{https://github.com/24122050S/NLP-Final-Exam-Talking-pictures-for-the-Blind}
+\end{itemize}

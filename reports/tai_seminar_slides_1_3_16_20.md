@@ -32,33 +32,46 @@
 
 ---
 
-## Slide 16: Baseline 0 (`B0`) & Bộ Đánh Giá Chuyên Sâu (Entity F1 + LLM-as-a-Judge)
-- **Điểm mốc `B0` (Zero-Shot Pretrained VLM — Tài):**
-  - Đưa trực tiếp ảnh `figure` vào VLM pretrained (`Vintern-1B-v3.5` / `Qwen2.5-VL-3B-Instruct`, không fine-tune, không OCR/context).
-  - Kết quả thực tế cho thấy `B0` thường mô tả chung chung, lẫn định dạng gạch đầu dòng/tiếng Trung và có `Entity F1` thấp (~27.7%), làm rõ giá trị của `E1/E2`.
-- **Tại sao cần thêm Entity F1 & LLM-as-a-Judge bên cạnh ROUGE/BLEU/BERTScore?**
-  - Độ đo N-gram bỏ sót lỗi sai kiến thức lịch sử nghiêm trọng (sai 1 mốc năm hoặc sai tên triều đại nhưng BLEU vẫn cao).
-  - **`Historical Entity F1` & `Hallucination Rate` (`modules/tai/judge_eval.py`):** Trích xuất năm/`TCN`/thế kỉ, nhân vật/triều đại, địa danh lịch sử để đo trực tiếp độ trung thực lịch sử.
-  - **`LLM-as-a-Judge` (Thang 1–5, mẫu phân tầng `N=60`, `seed=42`):** Chấm 3 tiêu chí *(1) Visual Faithfulness*, *(2) Historical Factuality*, *(3) Blind Listening Clarity*.
+## Slide 16: Baseline 0 (`B0`) & Đánh Giá Chuyên Sâu (`Entity F1` + `LLM-as-a-Judge`)
+- **Kết quả thực nghiệm thật** trên toàn bộ **236 ảnh Test** (`Entity F1` / `Hallucination Rate`) và **50 mẫu phân tầng** (`25 Picture Book + 25 SGK`, chấm bằng `gemini-2.5-flash` thang 1–5):
+
+| Thực nghiệm | Entity F1 ↑ | Year F1 ↑ | Halluc Rate ↓ | Visual (1–5) | Factuality (1–5) | Clarity (1–5) | Judge Avg ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `B0` Qwen2.5-VL-3B (Zero-Shot) | 22.66% | 80.54% | 51.90% | 1.52 | 1.70 | 1.42 | **1.55** |
+| `B0` Qwen2-VL-2B (**Tài**, Zero-Shot) | 47.73% | 79.65% | 22.42% | 1.60 | 1.72 | 2.20 | **1.84** |
+| `E2` Qwen2.5-VL-3B Grounded (Bản) | 48.64% | 83.97% | 21.38% | **2.62** | **2.62** | 1.86 | **2.37** |
+| `E3` Qwen2-VL-2B Grounded (Bản) | **51.03%** | **85.17%** | **14.41%** | 2.44 | 2.50 | 2.02 | **2.32** |
+
+- **Phát hiện định tính quan trọng (từ nhận xét của Gemini Judge):**
+  - Grounding OCR + Ngữ cảnh trang (`E2`/`E3`) tăng mạnh *Visual & Historical Factuality* (`+0.9` điểm) và giảm **Hallucination Rate** từ `51.9%` xuống còn **`14.4%`**.
+  - Điểm *Blind Listening Clarity* của VLM thô vẫn thấp (`1.86–2.02/5`) do còn tiêu đề/gạch đầu dòng hoặc cụt câu → **chứng minh vai trò bắt buộc của tầng làm sạch & chuẩn hóa TTS (`E4`)**.
+- *(Chèn biểu đồ `reports/charts/tai_judge_entity_comparison.png`).*
 
 ---
 
 ## Slide 17: Kiến Trúc Tích Hợp FastAPI & Web Demo Trợ Năng (WCAG AAA)
 - **Orchestrator (`modules/tai/app/registry.py` + `main.py`):**
-  - Chuyển đổi linh hoạt `USE_REAL_PLUGINS=false|true`, tách bạch 4 plugin theo `shared/interfaces.py`.
-  - Cơ chế **Short-Circuit QualityGate**: nếu ảnh quá mờ/tối/độ phân giải thấp → bỏ qua OCR/VLM, đọc thẳng hướng dẫn chụp lại bằng giọng nói.
+  - Chuyển đổi linh hoạt `USE_REAL_PLUGINS=false|true` (và hỗ trợ Gemini Vision API qua `.env` để demo ảnh thật mượt mà trên máy không có GPU), tách bạch 4 plugin theo `shared/interfaces.py`.
+  - Cơ chế **Short-Circuit QualityGate**: nếu ảnh quá mờ/tối/độ phân giải thấp → bỏ qua OCR/VLM, cảnh báo chụp lại bằng giọng nói (kèm nút *Vẫn tiếp tục với ảnh này*).
 - **Web Demo Trợ Năng Gọn Nhẹ (`modules/tai/app/static/`):**
-  - Tương thích Screen Reader (`aria-live="assertive"`), chế độ Tương phản cao (`Alt+C`), điều khiển hoàn toàn bằng bàn phím (`Alt+U`, `Alt+Enter`, `Alt+P`, `Alt+R`, `Alt+1/2/3`).
-  - Hỗ trợ 3 mức nghe (*Ngắn gọn ≤38w / Trung bình ≤90w / Chi tiết ≤220w*) + thanh tốc độ `0.8x–1.5x` + hiển thị trực tiếp độ trễ từng bước.
+  - Giao diện 3 bước rõ ràng, tương thích Screen Reader (`aria-live="polite"`), chế độ Tương phản cao (`C`), phím tắt đơn (`U`, `D`, `P`, `S`, `R`, `1/2/3`, `C`, `?`).
+  - Tách riêng nút **Mô tả ảnh** và **Đọc mô tả**, hỗ trợ 3 mức nghe (*Ngắn gọn ≤38w / Trung bình ≤90w / Chi tiết ≤220w*) + thanh tốc độ `0.8x–1.5x` + hiển thị độ trễ từng bước.
 
 ---
 
 ## Slide 18: Thống Kê Độ Trễ End-to-End & Trải Nghiệm Thực Tế
-- **Công cụ đo tự động (`modules/tai/benchmark_e2e.py`):** Đo `p50`, `p95`, `mean` theo từng tầng (`QualityGate`, `OCR + XY-Cut`, `Grounded VLM`, `TTS`) và tổng `E2E Latency`.
+- **Công cụ đo tự động (`modules/tai/benchmark_e2e.py`):** Đo `p50`, `p95` theo từng tầng (`QualityGate`, `OCR`, `VLM`, `TTS`) trên Web Demo (`gemini-2.5-flash` thực tế):
+
+| Mức độ nghe | QualityGate p50 | OCR + VLM p50 | TTS p50 | Tổng E2E p50 | Tổng E2E p95 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Ngắn gọn (≤ 38w)** | 5.68 ms | 2,177.1 ms | 4.39 ms | **2.19 s** | 5.73 s |
+| **Trung bình (≤ 90w)** | 5.90 ms | 3,722.9 ms | 4.73 ms | **3.73 s** | 3.75 s |
+| **Chi tiết (≤ 220w)** | 5.81 ms | 1,873.0 ms | 4.43 ms | **1.88 s** | 5.83 s |
+
 - **Nhận xét hiệu năng:**
-  - `QualityGate` và `TTS` (với LRU Cache `< 1 ms`) gần như tức thời; nút cổ chai chính nằm ở bước sinh chuỗi dài của VLM (~250–350 từ).
-  - Chế độ `concise` (≤ 38 từ) rút ngắn đáng kể thời gian phản hồi cho người dùng cần nắm ý nhanh trước khi nghe `detailed`.
-- *(Chèn biểu đồ `reports/charts/tai_e2e_latency.png` & clip Video Demo 60 giây).*
+  - `QualityGate` (~5.8 ms) và `TTS` (~4.5 ms) gần như tức thời (< 0.5% tổng thời gian); **> 99% độ trễ nằm ở bước suy luận VLM**.
+  - Với Web Demo dùng Gemini Vision API, tổng thời gian phản hồi chỉ **~2–4 giây** — phù hợp trải nghiệm thực tế cho học sinh khiếm thị.
+- *(Chèn biểu đồ `reports/charts/tai_e2e_latency.png` & clip Video Demo 60–90 giây).*
 
 ---
 

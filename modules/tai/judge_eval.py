@@ -507,6 +507,36 @@ def _extract_json_block(text: str) -> Dict[str, Any]:
     }
 
 
+_GEMINI_RR_IDX = 0
+
+
+def _read_gemini_keys() -> List[str]:
+    """Read all GEMINI_API_KEY* / GEMINI_API_KEYS from process env or project-root `.env`."""
+    raw_pairs: List[Tuple[str, str]] = []
+    for k, v in sorted(os.environ.items()):
+        if k == "GEMINI_API_KEYS" or k == "GEMINI_API_KEY" or k.startswith("GEMINI_API_KEY_"):
+            raw_pairs.append((k, v))
+    env_file = PROJECT_ROOT / ".env"
+    if env_file.exists():
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            if k == "GEMINI_API_KEYS" or k == "GEMINI_API_KEY" or k.startswith("GEMINI_API_KEY_"):
+                raw_pairs.append((k, v))
+    keys: List[str] = []
+    seen: Set[str] = set()
+    for k, v in raw_pairs:
+        for item in (v.split(",") if k == "GEMINI_API_KEYS" else [v]):
+            cleaned = item.strip().strip('"').strip("'")
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                keys.append(cleaned)
+    return keys
+
+
 def _read_env_var(name: str) -> str:
     """Read an env var from process environment or project-root `.env` file."""
     val = os.getenv(name, "").strip()
@@ -538,13 +568,14 @@ def call_llm_judge(
         return _heuristic_judge(prediction, reference, entity_stats)
 
     if backend == "gemini":
-        api_key = _read_env_var("GEMINI_API_KEY")
-        if not api_key:
+        global _GEMINI_RR_IDX
+        keys = _read_gemini_keys()
+        if not keys:
             raise EnvironmentError("GEMINI_API_KEY is not set in env or .env. Set it or use `--backend heuristic`.")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
+        start = _GEMINI_RR_IDX % len(keys)
+        _GEMINI_RR_IDX = (start + 1) % len(keys)
+        ordered = keys[start:] + keys[:start]
+
         payload = {
             "system_instruction": {"parts": [{"text": JUDGE_SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -553,7 +584,26 @@ def call_llm_judge(
                 "responseMimeType": "application/json",
             },
         }
-        resp = requests.post(url, json=payload, timeout=timeout_s)
+        resp = None
+        for round_idx in range(4):
+            for cur_key in ordered:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:generateContent?key={cur_key}"
+                )
+                resp = requests.post(url, json=payload, timeout=timeout_s)
+                if resp.status_code == 200:
+                    break
+                if resp.status_code in {429, 403, 500, 502, 503, 504}:
+                    continue
+                resp.raise_for_status()
+            if resp is not None and resp.status_code == 200:
+                break
+            if round_idx < 3:
+                wait_s = 12.0 * (round_idx + 1)
+                print(f"[judge_eval] All {len(ordered)} key(s) rate-limited, sleeping {wait_s:.0f}s...", flush=True)
+                time.sleep(wait_s)
+        assert resp is not None
         resp.raise_for_status()
         body = resp.json()
         raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
@@ -659,7 +709,7 @@ def evaluate_predictions(
     loaded_exps: Dict[str, Dict[str, Dict[str, Any]]] = {}
     for pf in pred_files:
         exp_name = pf.stem.replace("preds_", "")
-        rows = json.loads(pf.read_text(encoding="utf-8"))
+        rows = json.loads(pf.read_text(encoding="utf-8-sig"))
         loaded_exps[exp_name] = {r["sample_id"]: r for r in rows if "sample_id" in r}
 
     # Build aligned ID pool across all experiments
@@ -669,6 +719,15 @@ def evaluate_predictions(
         common_ids = sorted(set.union(*id_sets))
 
     judge_ids = set(_select_stratified_ids(common_ids, refs, k=judge_samples, seed=seed))
+
+    cache_path = output_dir / ".judge_cache.json"
+    judge_cache: Dict[str, Dict[str, Any]] = {}
+    if backend != "heuristic" and cache_path.exists():
+        try:
+            judge_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            judge_cache = {}
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     summary_rows: List[Dict[str, Any]] = []
     slice_rows: List[Dict[str, Any]] = []
@@ -713,22 +772,33 @@ def evaluate_predictions(
 
             judge_res: Optional[Dict[str, Any]] = None
             if sid in judge_ids:
-                prompt = build_judge_user_prompt(
-                    sample_id=sid,
-                    book=row.get("book", ref_row.get("book", "Unknown")),
-                    doc_type=doc_type,
-                    reference=ref_text,
-                    prediction=pred_text,
-                    page_context=page_ctx,
-                )
-                judge_res = call_llm_judge(
-                    backend=backend,
-                    model=judge_model,
-                    user_prompt=prompt,
-                    prediction=pred_text,
-                    reference=ref_text,
-                    entity_stats=ent,
-                )
+                cache_key = f"{backend}:{judge_model}:{exp_name}:{sid}"
+                if backend != "heuristic" and cache_key in judge_cache:
+                    judge_res = dict(judge_cache[cache_key])
+                else:
+                    prompt = build_judge_user_prompt(
+                        sample_id=sid,
+                        book=row.get("book", ref_row.get("book", "Unknown")),
+                        doc_type=doc_type,
+                        reference=effective_ref,
+                        prediction=pred_text,
+                        page_context=page_ctx,
+                    )
+                    judge_res = call_llm_judge(
+                        backend=backend,
+                        model=judge_model,
+                        user_prompt=prompt,
+                        prediction=pred_text,
+                        reference=effective_ref,
+                        entity_stats=ent,
+                    )
+                    if backend != "heuristic":
+                        judge_cache[cache_key] = dict(judge_res)
+                        cache_path.write_text(
+                            json.dumps(judge_cache, ensure_ascii=False), encoding="utf-8"
+                        )
+                        if rate_limit_s > 0:
+                            time.sleep(rate_limit_s)
                 overall = round(
                     (
                         judge_res["visual_faithfulness"]
@@ -743,8 +813,8 @@ def evaluate_predictions(
                 hf_scores.append(judge_res["historical_factuality"])
                 cl_scores.append(judge_res["blind_listening_clarity"])
                 ov_scores.append(overall)
-                if rate_limit_s > 0 and backend != "heuristic":
-                    time.sleep(rate_limit_s)
+                if len(ov_scores) % 10 == 0 or len(ov_scores) == len(judge_ids):
+                    print(f"[judge_eval] {exp_name}: judged {len(ov_scores)}/{len(judge_ids)}", flush=True)
 
             bucket = "SGK" if doc_type.lower() == "sgk" else "Picture Book"
             by_doc[bucket].append(

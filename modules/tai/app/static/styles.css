@@ -70,7 +70,9 @@ input[type=range]{width:100%;accent-color:var(--primary)}
 .btn-outline{background:transparent;color:var(--text);border-color:var(--border)}
 .btn-outline:hover:not(:disabled){border-color:var(--primary)}
 .btn-ghost{background:var(--soft);color:var(--text);border-color:var(--border);min-height:36px;padding:6px 12px;font-size:.88rem}
-.btn-xl{width:100%;font-size:1.1rem;padding:14px}
+.btn-xl{width:100%;font-size:1.05rem;padding:14px}
+.action-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.action-pair{grid-template-columns:1fr}}
 
 .player{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 .player .btn{flex:1 1 90px}

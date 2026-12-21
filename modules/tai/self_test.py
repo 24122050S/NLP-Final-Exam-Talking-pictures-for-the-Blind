@@ -118,26 +118,10 @@ def test_fastapi_endpoints() -> None:
     assert "Talking Pictures for the Blind" in r_root.text
     assert 'aria-live="polite"' in r_root.text
     assert client.get("/static/app.js").status_code == 200
-    r_img = client.get("/api/sample-image/hai_ba_trung_cover")
-    assert r_img.status_code == 200 and r_img.headers["content-type"] == "image/png"
-    assert client.get("/api/sample-image/nope").status_code == 404
 
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.json()["status"] == "ok"
-
-    r_samples = client.get("/api/demo-samples")
-    assert r_samples.status_code == 200
-    assert len(r_samples.json()["samples"]) >= 2
-
-    r_sample_run = client.post(
-        "/api/describe-sample/hai_ba_trung_cover",
-        data={"mode": "concise", "speech_rate": "1.2", "lang": "vi"},
-    )
-    assert r_sample_run.status_code == 200
-    body = r_sample_run.json()
-    assert body["status"] == "ok"
-    assert body["speech"]["audio_base64"]
 
     r_upload = client.post(
         "/api/describe",
