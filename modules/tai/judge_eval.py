@@ -507,6 +507,23 @@ def _extract_json_block(text: str) -> Dict[str, Any]:
     }
 
 
+def _read_env_var(name: str) -> str:
+    """Read an env var from process environment or project-root `.env` file."""
+    val = os.getenv(name, "").strip()
+    if val:
+        return val
+    env_file = PROJECT_ROOT / ".env"
+    if env_file.exists():
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            if k.strip() == name:
+                return v.strip().strip('"').strip("'")
+    return ""
+
+
 def call_llm_judge(
     backend: str,
     model: str,
@@ -521,9 +538,9 @@ def call_llm_judge(
         return _heuristic_judge(prediction, reference, entity_stats)
 
     if backend == "gemini":
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        api_key = _read_env_var("GEMINI_API_KEY")
         if not api_key:
-            raise EnvironmentError("GEMINI_API_KEY is not set. Set it or use `--backend heuristic`.")
+            raise EnvironmentError("GEMINI_API_KEY is not set in env or .env. Set it or use `--backend heuristic`.")
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={api_key}"
@@ -543,9 +560,9 @@ def call_llm_judge(
         return _extract_json_block(raw_text)
 
     if backend == "openai":
-        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        api_key = _read_env_var("OPENAI_API_KEY")
         if not api_key:
-            raise EnvironmentError("OPENAI_API_KEY is not set. Set it or use `--backend heuristic`.")
+            raise EnvironmentError("OPENAI_API_KEY is not set in env or .env. Set it or use `--backend heuristic`.")
         base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         headers = {
             "Authorization": f"Bearer {api_key}",

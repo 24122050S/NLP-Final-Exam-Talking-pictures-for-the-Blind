@@ -31,7 +31,27 @@ from PIL import Image, ImageOps
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = PROJECT_ROOT / "data" / "manifest.jsonl"
+DEFAULT_DATASET_DIR = PROJECT_ROOT / "Dataset"
 DEFAULT_OUTPUT = PROJECT_ROOT / "outputs" / "preds_b0_tai.json"
+
+# Deterministic Book-Level Split (0 book leakage, aligned with Track B & Track C):
+# Test = 236 figs (Hai Ba Trung: 96 + Lich Su va Dia Li 9: 140)
+DEFAULT_BOOK_SPLIT: Dict[str, str] = {
+    "Hai Ba Trung": "test",
+    "Lich Su va Dia Li 9": "test",
+    "Ly Thuong Kiet": "val",
+    "Lich Su va Dia Li 7": "val",
+    "Co Lau Van Thang Vuong": "train",
+    "Nhuy Kieu Tuong Quan Ba Trieu": "train",
+    "Nuoc Dai Viet": "train",
+    "Nuoc Van Xuan": "train",
+    "Thang Long Buoi Dau": "train",
+    "Vua Le Dai Hanh": "train",
+    "Xay Dang Nha Ly": "train",
+    "Y Lan Nguyen Phi": "train",
+    "Lich Su va Dia Li 6": "train",
+    "Lich Su va Dia Li 8": "train",
+}
 
 BACKBONE_IDS: Dict[str, str] = {
     "vintern": "5CD-AI/Vintern-1B-v3_5",
@@ -107,12 +127,93 @@ _MOCK_FALLBACK_RECORDS: List[Dict[str, Any]] = [
 ]
 
 
+def _make_sample_id(book: str, image_path: str) -> str:
+    book_slug = "_".join(book.strip().split())
+    stem = Path(image_path.replace("\\", "/")).stem
+    return f"{book_slug}__{stem}"
+
+
+def _infer_doc_type(book: str) -> str:
+    return "SGK" if "lich su va dia li" in book.lower() else "Picture Book"
+
+
+def build_manifest_from_dataset(
+    dataset_dir: Path = DEFAULT_DATASET_DIR,
+    manifest_out: Path = DEFAULT_MANIFEST,
+) -> List[Dict[str, Any]]:
+    """Build deterministic Book-Level Split manifest directly from `Dataset/` if missing."""
+    if not dataset_dir.exists():
+        return []
+
+    records: List[Dict[str, Any]] = []
+    for jsonl_path in sorted(dataset_dir.rglob("*.jsonl")):
+        book = jsonl_path.parent.name
+        split = DEFAULT_BOOK_SPLIT.get(book, "train")
+        doc_type = _infer_doc_type(book)
+        crop_dirs = [p for p in jsonl_path.parent.iterdir() if p.is_dir() and p.name.endswith("_Crop")]
+
+        with jsonl_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                page_obj = json.loads(line)
+                page_text = str(page_obj.get("text_in_image", "") or "").strip()
+                figs = page_obj.get("figure_detail") or []
+                for fig in figs:
+                    raw_img = str(fig.get("image_path") or fig.get("path") or fig.get("file_name") or "").strip()
+                    if not raw_img:
+                        continue
+                    fname = Path(raw_img.replace("\\", "/")).name
+                    resolved: Optional[Path] = None
+                    for cdir in crop_dirs:
+                        cand = cdir / fname
+                        if cand.exists():
+                            resolved = cand
+                            break
+                    if resolved is None:
+                        cand2 = jsonl_path.parent / raw_img.replace("\\", "/")
+                        if cand2.exists():
+                            resolved = cand2
+                    if resolved is None:
+                        continue
+
+                    try:
+                        rel_path = resolved.relative_to(PROJECT_ROOT).as_posix()
+                    except ValueError:
+                        rel_path = resolved.as_posix()
+
+                    caption = str(fig.get("caption") or "").strip()
+                    records.append(
+                        {
+                            "sample_id": _make_sample_id(book, rel_path),
+                            "book": book,
+                            "doc_type": doc_type,
+                            "split": split,
+                            "image_path": rel_path,
+                            "caption": caption,
+                            "text_in_image": page_text,
+                            "has_text": bool(page_text),
+                        }
+                    )
+
+    if records:
+        manifest_out.parent.mkdir(parents=True, exist_ok=True)
+        with manifest_out.open("w", encoding="utf-8") as out:
+            for rec in records:
+                out.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return records
+
+
 def load_manifest_records(
     manifest_path: Path,
     split: str = "test",
     allow_mock_fallback: bool = False,
 ) -> List[Dict[str, Any]]:
-    """Load records for `split` from `data/manifest.jsonl`."""
+    """Load records for `split` from `data/manifest.jsonl` (auto-builds from `Dataset/` if present)."""
+    if not manifest_path.exists() and DEFAULT_DATASET_DIR.exists():
+        build_manifest_from_dataset(DEFAULT_DATASET_DIR, manifest_path)
+
     if manifest_path.exists():
         records: List[Dict[str, Any]] = []
         with manifest_path.open("r", encoding="utf-8") as f:
@@ -129,8 +230,8 @@ def load_manifest_records(
         return [r for r in _MOCK_FALLBACK_RECORDS if split == "all" or r["split"] == split]
 
     raise FileNotFoundError(
-        f"Manifest not found at {manifest_path}. "
-        "Please generate `data/manifest.jsonl` first or pass `--backbone mock` for offline testing."
+        f"Manifest not found at {manifest_path} and Dataset/ directory not found. "
+        "Please mount Dataset/ or generate `data/manifest.jsonl`, or pass `--backbone mock`."
     )
 
 
