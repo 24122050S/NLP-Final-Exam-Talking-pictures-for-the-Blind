@@ -553,7 +553,19 @@ def call_llm_judge(
                 "responseMimeType": "application/json",
             },
         }
-        resp = requests.post(url, json=payload, timeout=timeout_s)
+        resp = None
+        for attempt in range(5):
+            resp = requests.post(url, json=payload, timeout=timeout_s)
+            if resp.status_code == 429 and attempt < 4:
+                wait_s = 15.0 * (attempt + 1)
+                print(f"[judge_eval] 429 rate limit, sleeping {wait_s:.0f}s...", flush=True)
+                time.sleep(wait_s)
+                continue
+            if resp.status_code in {500, 502, 503, 504} and attempt < 4:
+                time.sleep(3.0 * (attempt + 1))
+                continue
+            break
+        assert resp is not None
         resp.raise_for_status()
         body = resp.json()
         raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
@@ -657,7 +669,7 @@ def evaluate_predictions(
     loaded_exps: Dict[str, Dict[str, Dict[str, Any]]] = {}
     for pf in pred_files:
         exp_name = pf.stem.replace("preds_", "")
-        rows = json.loads(pf.read_text(encoding="utf-8"))
+        rows = json.loads(pf.read_text(encoding="utf-8-sig"))
         loaded_exps[exp_name] = {r["sample_id"]: r for r in rows if "sample_id" in r}
 
     # Build aligned ID pool across all experiments
@@ -667,6 +679,15 @@ def evaluate_predictions(
         common_ids = sorted(set.union(*id_sets))
 
     judge_ids = set(_select_stratified_ids(common_ids, refs, k=judge_samples, seed=seed))
+
+    cache_path = output_dir / ".judge_cache.json"
+    judge_cache: Dict[str, Dict[str, Any]] = {}
+    if backend != "heuristic" and cache_path.exists():
+        try:
+            judge_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            judge_cache = {}
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     summary_rows: List[Dict[str, Any]] = []
     slice_rows: List[Dict[str, Any]] = []
@@ -711,22 +732,33 @@ def evaluate_predictions(
 
             judge_res: Optional[Dict[str, Any]] = None
             if sid in judge_ids:
-                prompt = build_judge_user_prompt(
-                    sample_id=sid,
-                    book=row.get("book", ref_row.get("book", "Unknown")),
-                    doc_type=doc_type,
-                    reference=effective_ref,
-                    prediction=pred_text,
-                    page_context=page_ctx,
-                )
-                judge_res = call_llm_judge(
-                    backend=backend,
-                    model=judge_model,
-                    user_prompt=prompt,
-                    prediction=pred_text,
-                    reference=effective_ref,
-                    entity_stats=ent,
-                )
+                cache_key = f"{backend}:{judge_model}:{exp_name}:{sid}"
+                if backend != "heuristic" and cache_key in judge_cache:
+                    judge_res = dict(judge_cache[cache_key])
+                else:
+                    prompt = build_judge_user_prompt(
+                        sample_id=sid,
+                        book=row.get("book", ref_row.get("book", "Unknown")),
+                        doc_type=doc_type,
+                        reference=effective_ref,
+                        prediction=pred_text,
+                        page_context=page_ctx,
+                    )
+                    judge_res = call_llm_judge(
+                        backend=backend,
+                        model=judge_model,
+                        user_prompt=prompt,
+                        prediction=pred_text,
+                        reference=effective_ref,
+                        entity_stats=ent,
+                    )
+                    if backend != "heuristic":
+                        judge_cache[cache_key] = dict(judge_res)
+                        cache_path.write_text(
+                            json.dumps(judge_cache, ensure_ascii=False), encoding="utf-8"
+                        )
+                        if rate_limit_s > 0:
+                            time.sleep(rate_limit_s)
                 overall = round(
                     (
                         judge_res["visual_faithfulness"]
@@ -741,8 +773,8 @@ def evaluate_predictions(
                 hf_scores.append(judge_res["historical_factuality"])
                 cl_scores.append(judge_res["blind_listening_clarity"])
                 ov_scores.append(overall)
-                if rate_limit_s > 0 and backend != "heuristic":
-                    time.sleep(rate_limit_s)
+                if len(ov_scores) % 10 == 0 or len(ov_scores) == len(judge_ids):
+                    print(f"[judge_eval] {exp_name}: judged {len(ov_scores)}/{len(judge_ids)}", flush=True)
 
             bucket = "SGK" if doc_type == "SGK" else "Picture Book"
             by_doc[bucket].append(

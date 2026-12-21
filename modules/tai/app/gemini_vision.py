@@ -126,8 +126,16 @@ def describe_with_gemini_vision(
         },
     }
 
-    resp = requests.post(url, json=payload, timeout=timeout_s)
-    if resp.status_code == 400 or resp.status_code == 403:
+    resp = None
+    for attempt in range(3):
+        resp = requests.post(url, json=payload, timeout=timeout_s)
+        if resp.status_code in {429, 500, 502, 503, 504} and attempt < 2:
+            time.sleep(1.5 * (attempt + 1))
+            continue
+        break
+
+    assert resp is not None
+    if resp.status_code in {400, 403}:
         try:
             err_msg = resp.json().get("error", {}).get("message", resp.text)
         except Exception:

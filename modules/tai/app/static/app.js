@@ -3,15 +3,15 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     dz: $("dropzone"), dzEmpty: $("dz-empty"), preview: $("preview"), file: $("file-input"),
-    status: $("status"), badge: $("plugin-badge"), describe: $("describe-btn"),
-    rate: $("rate"), rateVal: $("rate-val"), ctx: $("ctx"),
-    play: $("play-btn"), stop: $("stop-btn"), replay: $("replay-btn"), voiceNote: $("voice-note"),
+    status: $("status"), badge: $("plugin-badge"), describe: $("describe-btn"), read: $("read-btn"),
+    rate: $("rate"), rateVal: $("rate-val"),
+    play: $("play-btn"), stop: $("stop-btn"), replay: $("replay-btn"),
     spoken: $("spoken"), ocr: $("ocr"), hint: $("hint"),
     uncertain: $("uncertain"), rejected: $("rejected"), rejectedText: $("rejected-text"), force: $("force-btn"),
     contrast: $("contrast-btn"), helpBtn: $("help-btn"), help: $("help-dialog"), helpClose: $("help-close"),
   };
 
-  const state = { source: null, busy: false, objectUrl: null, lastResult: null };
+  const state = { source: null, busy: false, objectUrl: null, lastResult: null, resultReadyForCurrent: false };
 
   /* ---------- tiện ích ---------- */
   function setStatus(msg, kind = "info") {
@@ -87,15 +87,10 @@
         engine = "audio";
         audio = new Audio(`data:${mime};base64,${b64}`);
         audio.onended = () => setState("idle");
-        el.voiceNote.textContent = "Giọng đọc: Edge-TTS tiếng Việt.";
       } else if (synth && text) {
         engine = "speech"; audio = null;
-        el.voiceNote.textContent = viVoice
-          ? `Giọng đọc: ${viVoice.name} (trình duyệt).`
-          : "Trình duyệt chưa cài giọng tiếng Việt nên có thể đọc sai dấu. Hãy dùng Microsoft Edge (có sẵn giọng Hoài My/Nam Minh).";
       } else {
         engine = null;
-        el.voiceNote.textContent = "Trình duyệt không hỗ trợ đọc giọng nói.";
       }
       const ok = !!engine && !!text;
       el.play.disabled = el.replay.disabled = !ok;
@@ -133,10 +128,12 @@
   }
   function setSource(src, previewUrl, label) {
     state.source = src;
+    state.resultReadyForCurrent = false;
     showPreview(previewUrl);
     el.describe.disabled = false;
+    el.read.disabled = false;
     hideBanners();
-    setStatus(`Đã chọn: ${label}. Nhấn “Mô tả & đọc cho tôi nghe”.`, "info");
+    setStatus(`Đã chọn: ${label}. Nhấn “Mô tả ảnh” hoặc “Đọc mô tả”.`, "info");
   }
   function hideBanners() {
     el.uncertain.classList.add("hidden");
@@ -159,19 +156,12 @@
   ["dragleave", "drop"].forEach((t) => el.dz.addEventListener(t, (e) => { e.preventDefault(); el.dz.classList.remove("drag"); }));
   el.dz.addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
 
-  document.querySelectorAll("[data-sample]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const id = b.dataset.sample;
-      setSource({ type: "sample", id }, `/api/sample-image/${id}?t=${Date.now()}`, b.textContent.trim());
-      run();
-    })
-  );
-
   /* ---------- Gọi API ---------- */
-  async function run(force = false) {
+  async function run(force = false, autoSpeak = false) {
     if (state.busy || !state.source) return;
     state.busy = true;
     el.describe.disabled = true;
+    el.read.disabled = true;
     Speaker.stop();
     hideBanners();
     setStatus("Đang phân tích ảnh, nhận diện chữ và tạo mô tả…", "busy");
@@ -180,31 +170,29 @@
     fd.append("mode", getMode());
     fd.append("speech_rate", String(getRate()));
     fd.append("lang", "vi");
-    fd.append("page_context", el.ctx.value.trim());
     fd.append("bypass_quality_gate", force ? "true" : "false");
-
-    let url;
-    if (state.source.type === "file") { fd.append("file", state.source.file); url = "/api/describe"; }
-    else { url = `/api/describe-sample/${state.source.id}`; }
+    fd.append("file", state.source.file);
 
     try {
-      const res = await fetch(url, { method: "POST", body: fd });
+      const res = await fetch("/api/describe", { method: "POST", body: fd });
       if (!res.ok) {
         let detail = res.statusText;
         try { detail = (await res.json()).detail || detail; } catch (_) {}
         throw new Error(detail);
       }
-      render(await res.json());
+      render(await res.json(), autoSpeak);
     } catch (err) {
       setStatus(`Lỗi: ${err.message}. Kiểm tra server còn chạy không.`, "err");
     } finally {
       state.busy = false;
       el.describe.disabled = !state.source;
+      el.read.disabled = !state.source;
     }
   }
 
-  function render(d) {
+  function render(d, autoSpeak = false) {
     state.lastResult = d;
+    state.resultReadyForCurrent = true;
     const lat = d.latency || {};
     $("l-q").textContent = ms(lat.quality_ms); $("l-o").textContent = ms(lat.ocr_ms);
     $("l-c").textContent = ms(lat.caption_ms); $("l-t").textContent = ms(lat.tts_ms);
@@ -220,15 +208,28 @@
       setStatus("Ảnh chưa đạt chất lượng. Bạn có thể chụp lại hoặc chọn “Vẫn tiếp tục”.", "err");
     } else {
       if (d.caption && d.caption.is_uncertain) el.uncertain.classList.remove("hidden");
-      setStatus(`Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Đang đọc…`, "ok");
+      setStatus(
+        autoSpeak
+          ? `Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Đang đọc…`
+          : `Xong trong ${ms(lat.total_e2e_ms)} (chế độ ${String(d.plugin_mode).toUpperCase()}). Nhấn “Đọc mô tả” để nghe.`,
+        "ok"
+      );
     }
     Speaker.load(d);
-    Speaker.start();
+    if (autoSpeak) Speaker.start();
   }
 
   /* ---------- Nút & điều khiển ---------- */
-  el.describe.addEventListener("click", () => run(false));
-  el.force.addEventListener("click", () => run(true));
+  el.describe.addEventListener("click", () => run(false, false));
+  el.read.addEventListener("click", () => {
+    if (state.resultReadyForCurrent && state.lastResult) {
+      Speaker.start();
+      setStatus("Đang đọc mô tả…", "ok");
+    } else {
+      run(false, true);
+    }
+  });
+  el.force.addEventListener("click", () => run(true, false));
   el.play.addEventListener("click", () => Speaker.toggle());
   el.stop.addEventListener("click", () => Speaker.stop());
   el.replay.addEventListener("click", () => Speaker.start());
@@ -241,7 +242,7 @@
 
   // đổi mức độ chi tiết → tự mô tả lại ảnh hiện tại nếu đã có kết quả
   document.querySelectorAll('input[name="mode"]').forEach((r) =>
-    r.addEventListener("change", () => { if (state.lastResult && state.source) run(); })
+    r.addEventListener("change", () => { if (state.lastResult && state.source) run(false, false); })
   );
 
   /* ---------- Tương phản cao & Trợ giúp ---------- */
@@ -267,7 +268,7 @@
     const k = e.key.toLowerCase();
     const act = {
       u: () => el.file.click(),
-      d: () => !el.describe.disabled && run(false),
+      d: () => !el.describe.disabled && run(false, false),
       p: () => !el.play.disabled && Speaker.toggle(),
       s: () => Speaker.stop(),
       r: () => !el.replay.disabled && Speaker.start(),

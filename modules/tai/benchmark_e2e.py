@@ -64,7 +64,8 @@ def run_latency_benchmark(
     img_bytes = _make_benchmark_image()
 
     # Warm-up run
-    registry.run_pipeline(img_bytes, mode="medium", lang="vi", speech_rate=1.0)
+    warm_res = registry.run_pipeline(img_bytes, mode="medium", lang="vi", speech_rate=1.0)
+    effective_mode = warm_res.plugin_mode
 
     by_mode: Dict[str, Dict[str, Any]] = {}
     for mode in ("concise", "medium", "detailed"):
@@ -98,7 +99,7 @@ def run_latency_benchmark(
         }
 
     report = {
-        "plugin_mode": registry.mode_label,
+        "plugin_mode": effective_mode,
         "active_plugins": registry.active_plugins,
         "runs_per_mode": runs,
         "by_mode": by_mode,
