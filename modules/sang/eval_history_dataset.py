@@ -211,14 +211,19 @@ def evaluate_history_tts(
         if no_md:
             clean_md_pass += 1
 
-        # Live Edge-TTS test on first 5 captions (miss + cache hit)
+        # Live Edge-TTS test on first 5 captions (miss + verified cache hit)
         if idx < 5:
+            hits_before_miss = tts.get_cache_stats()["hits"]
             sp_miss = tts.format_and_speak(cap_out, lang="vi", speech_rate=1.05, detail_mode="concise")
-            sp_hit = tts.format_and_speak(cap_out, lang="vi", speech_rate=1.05, detail_mode="concise")
-            tts_miss_lats.append(sp_miss.latency_ms)
-            tts_hit_lats.append(sp_hit.latency_ms)
             if sp_miss.audio_base64:
                 audio_sizes.append(len(sp_miss.audio_base64))
+                tts_miss_lats.append(sp_miss.latency_ms)
+                hits_before_second = tts.get_cache_stats()["hits"]
+                sp_hit = tts.format_and_speak(cap_out, lang="vi", speech_rate=1.05, detail_mode="concise")
+                if tts.get_cache_stats()["hits"] > hits_before_second:
+                    tts_hit_lats.append(sp_hit.latency_ms)
+            elif tts.get_cache_stats()["hits"] > hits_before_miss:
+                tts_hit_lats.append(sp_miss.latency_ms)
             if idx < 3:
                 sample_previews.append(
                     {
@@ -239,6 +244,7 @@ def evaluate_history_tts(
         "avg_words_detailed": round(statistics.mean(detailed_words), 1) if detailed_words else 0.0,
         "tts_miss_mean_ms": round(statistics.mean(tts_miss_lats), 2) if tts_miss_lats else 0.0,
         "tts_cache_hit_mean_ms": round(statistics.mean(tts_hit_lats), 2) if tts_hit_lats else 0.0,
+        "tts_cache_hit_count": len(tts_hit_lats),
         "tts_audio_samples_ok": len(audio_sizes),
         "cache_stats": tts.get_cache_stats(),
         "previews": sample_previews,

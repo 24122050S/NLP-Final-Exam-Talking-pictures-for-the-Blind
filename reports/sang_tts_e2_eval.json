@@ -1,0 +1,76 @@
+{
+  "source_predictions": "outputs/preds_e2_ban.json",
+  "num_samples": 236,
+  "with_ocr_context": 94,
+  "raw_markdown_count": 0,
+  "raw_markdown_rate": 0.0,
+  "raw_preamble_count": 0,
+  "raw_preamble_rate": 0.0,
+  "markdown_clean_rate": 1.0,
+  "markdown_clean_count": 236,
+  "word_budget_pass_rate": 1.0,
+  "word_budget_pass_count": 236,
+  "avg_words_concise": 24.1,
+  "avg_words_medium": 61.9,
+  "avg_words_detailed": 174.6,
+  "max_words_concise": 38,
+  "max_words_medium": 90,
+  "max_words_detailed": 220,
+  "normalization_triggered_count": 6,
+  "normalization_triggered_rate": 0.0254,
+  "uncertain_total": 30,
+  "uncertain_hedged": 30,
+  "format_latency_mean_ms": 3.246,
+  "format_latency_p50_ms": 2.875,
+  "lru_mem_hit_count": 100,
+  "lru_mem_hit_mean_ms": 1.524,
+  "lru_mem_hit_p50_ms": 1.385,
+  "lru_mem_hit_max_ms": 5.29,
+  "live_tts_attempted": 0,
+  "live_tts_audio_ok": 0,
+  "avg_mp3_bytes": 0.0,
+  "tts_miss_mean_ms": 0.0,
+  "tts_cache_hit_count": 0,
+  "tts_cache_hit_mean_ms": 0.0,
+  "tts_cache_hit_max_ms": 0.0,
+  "cache_stats": {
+    "hits": 0,
+    "misses": 0,
+    "size": 0,
+    "max_size": 128,
+    "edge_retries": 0,
+    "fallback_hits": 0
+  },
+  "normalization_examples": [
+    {
+      "sample_id": "Lich_Su_va_Dia_Li_9__figure_page44_1",
+      "book": "Lich Su va Dia Li 9",
+      "before": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một biểu đồ trực tiếp, thể hiện tỷ lệ (%) của một con số nào đó theo từng năm từ 1940 đến 1931. Biểu đồ được sắp xếp theo dòng thời gian, với các thanh biểu tượng tăng d",
+      "after": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một biểu đồ trực tiếp, thể hiện tỷ lệ (%) của một con số nào đó theo từng năm từ 1940 đến 1931. Biểu đồ được sắp xếp theo dòng thời gian, với các thanh biểu tượng tăng d"
+    },
+    {
+      "sample_id": "Lich_Su_va_Dia_Li_9__figure_page54_0",
+      "book": "Lich Su va Dia Li 9",
+      "before": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một sơ đồ thời gian, thể hiện quá trình hình thành và phát triển của ASEAN. Sơ đồ tập trung vào sự hình thành và tiến bộ của Liên minh châu Á-Thái Bình Dương (ASEAN) qua",
+      "after": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một sơ đồ thời gian, thể hiện quá trình hình thành và phát triển của ASEAN. Sơ đồ tập trung vào sự hình thành và tiến bộ của Liên minh châu Á-Thái Bình Dương (ASEAN) qua"
+    },
+    {
+      "sample_id": "Lich_Su_va_Dia_Li_9__figure_page70_1",
+      "book": "Lich Su va Dia Li 9",
+      "before": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một sơ đồ thời gian, thể hiện các giai đoạn của một cuộc hành động hoặc chiến dịch. Sơ đồ được trình bày theo dạng đường kẻ ngang, chia thành ba phần nhỏ hơn, mỗi phần b",
+      "after": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một sơ đồ thời gian, thể hiện các giai đoạn của một cuộc hành động hoặc chiến dịch. Sơ đồ được trình bày theo dạng đường kẻ ngang, chia thành ba phần nhỏ hơn, mỗi phần b"
+    },
+    {
+      "sample_id": "Lich_Su_va_Dia_Li_9__figure_page82_0",
+      "book": "Lich Su va Dia Li 9",
+      "before": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là bản đồ quân sự, thể hiện các trận đánh và hành động quân sự trong khu vực Đông Nam Á, đặc biệt là vùng biển phía Bắc Campuchia và Việt Nam. Bản đồ tập trung vào các cuộc",
+      "after": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là bản đồ quân sự, thể hiện các trận đánh và hành động quân sự trong khu vực Đông Nam Á, đặc biệt là vùng biển phía Bắc Campuchia và Việt Nam. Bản đồ tập trung vào các cuộc"
+    },
+    {
+      "sample_id": "Lich_Su_va_Dia_Li_9__figure_page87_0",
+      "book": "Lich Su va Dia Li 9",
+      "before": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một bức phù điêu chạm khắc trên tường, thể hiện một đoạn lịch sử về cuộc kháng chiến chống Pháp ở Hà Tuyên (tỉnh Hà Tĩnh, Việt Nam) vào khoảng thời gian 1979 - 1989. Bức",
+      "after": "Ảnh chưa đủ rõ để chắc chắn, có thể là hình ảnh là một bức phù điêu chạm khắc trên tường, thể hiện một đoạn lịch sử về cuộc kháng chiến chống Pháp ở Hà Tuyên (tỉnh Hà Tĩnh, Việt Nam) vào khoảng thời gian 1979 đến 1989. B"
+    }
+  ]
+}

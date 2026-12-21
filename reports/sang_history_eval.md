@@ -27,4 +27,5 @@ Source dataset: `Dataset/` (`55` real Vietnamese textbook & picture-book figures
 - **Markdown & AI-preamble clean rate:** `100.0%` (`70/70`)
 - **Word budget compliance (`concise <= 38w`, `medium <= 90w`, `detailed <= 220w`):** `100.0%`
 - **Average spoken length:** concise `20.4 words` | medium `55.6 words` | detailed `166.4 words`
-- **Edge-TTS latency:** cache miss `17070.09 ms` → LRU cache hit **`3448.89 ms`** (`4/5` MP3 streams verified)
+- **Edge-TTS latency (archived T4 run):** cache miss `17070.09 ms` → raw 2nd-call average `3448.89 ms` (`4/5` MP3 streams verified; `cache_stats`: `hits=4, misses=6, edge_retries=3`).
+  - *Ghi chú đối soát:* Trong lần chạy cũ, `1/5` mẫu thất bại ở lượt đầu (`audio_base64=None`) nên lượt gọi thứ hai thực chất là **cache miss & retry mạng**, làm kéo trung bình từ mức cache hit thực tế lên `3448.89 ms`. Đã sửa logic đếm hit trong `modules/sang/eval_history_dataset.py` và đo tách biệt LRU cache hit + benchmark trên 236 dự đoán `E2` thật tại [`reports/sang_tts_e2_eval.md`](sang_tts_e2_eval.md) (**in-memory LRU hit: p50 `1.385 ms`, mean `1.524 ms`, `n=100`**).

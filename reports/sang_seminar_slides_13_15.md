@@ -74,7 +74,8 @@
     - *Ngắn (`concise ≤ 38w`):* TB **20,4 từ**
     - *Trung bình (`medium ≤ 90w`):* TB **55,6 từ**
     - *Chi tiết (`detailed ≤ 220w`):* TB **166,4 từ**
-  - **Tổng hợp `Edge-TTS` (`vi-VN-HoaiMyNeural`) + LRU Cache** (`< 1 ms` khi cache hit) + fallback `gTTS`.
+  - **Tổng hợp `Edge-TTS` (`vi-VN-HoaiMyNeural`) + LRU Cache** (in-memory hit: **p50 `1,39 ms`**, TB `1,52 ms`, `n=100`) + fallback `gTTS`.
+  - **Đánh giá trên `236` dự đoán thật của `E2`** (`94` mẫu ghép OCR, `reports/sang_tts_e2_eval.md`): đạt **`100%` (236/236)** sạch & đúng giới hạn từ (TB **24,1 / 61,9 / 174,6 từ**), chèn cảnh báo độ tin cậy **`30/30` (100%)** mẫu `is_uncertain=True`.
 
 - **Cột phải — Phân tách theo loại hình (Exp D, `N=55`) & Error Analysis:**
   - *(Chèn biểu đồ `reports/charts/history_ocr_by_category.png`)*
@@ -84,7 +85,7 @@
   - **Điểm cần cải thiện (Error Analysis):**
     - Biểu đồ (`83,07% F1`): nhãn trục số nhỏ dễ thiếu dấu phẩy thập phân.
     - Bản đồ lịch sử (`80,23% F1`, `56,19% WAcc`): tên sông uốn cong/xoay chéo & chú thích phân tán làm sai thứ tự đọc và đôi lúc gây lặp token trên seq2seq.
-  - **Bước tiếp theo:** Ghép `outputs/ocr_cache_all.json` vào VLM `E2` (Bản) và kiểm thử `TTSPlugin` trên đầu ra thực tế của `E2`.
+  - **Trạng thái tích hợp:** Đã ghép `outputs/ocr_cache_all.json` vào VLM `E2` (Bản) và hoàn tất đánh giá `TTSPlugin` trên toàn bộ `236` đầu ra thực tế của `E2`.
 
 ### Ghi chú thuyết trình (~50 giây)
 > *"Ở đầu ra âm thanh, TTSPlugin làm sạch 100% Markdown trên 70 caption thật, chuyển đổi tự động số La Mã và ký hiệu như TCN hay TK XIX sang cách đọc tự nhiên, đồng thời cho phép người khiếm thị chọn 3 mức độ ngắn, trung bình và chi tiết. Phân tích lỗi theo từng loại hình cũng chỉ ra rất rõ: hệ thống đạt trên 96–98% F1 với sơ đồ và dòng thời gian, còn thách thức chính nằm ở bản đồ lịch sử có chữ uốn cong dọc theo dòng sông — đây cũng là hướng tối ưu tiếp theo khi kết hợp với VLM E2."*
