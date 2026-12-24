@@ -1,6 +1,6 @@
 # ACL Short Paper Draft — Đạt (Track A: Sec. 4.0, Sec. 5 & Sec. 6 `B1`/`E1`)
 
-> **Scope (per [TEAM_ROLES.md](../TEAM_ROLES.md)):** Publication-ready English draft with **100% verified local CPU audit & benchmark numbers** (`N=1,629` real figures, `0` book leakage, `QualityGatePlugin` stress test) for **Section 4.0 (Input Quality Gate)**, **Section 5 (Dataset Audit, Book-Level Split & Experimental Setup)**, and the **`B1`/`E1` placeholder slot** in **Section 6** (`[PENDING KAGGLE T4 GPU]`).
+> **Scope (per [TEAM_ROLES.md](../TEAM_ROLES.md)):** Publication-ready English draft with **100% verified local CPU audit/benchmark & Colab GPU numbers** (`N=1,629` real figures, `0` book leakage, `QualityGatePlugin` stress test, `N=236` Test split + `N=60` Gold Test subset, GPU `xlm-roberta-base` BERTScore) for **Section 4.0 (Input Quality Gate)**, **Section 5 (Dataset Audit, Book-Level Split & Experimental Setup)**, and **Section 6 (`B0 -> B1 -> E1 -> E2 -> E3`)**.
 
 ---
 
@@ -93,23 +93,29 @@ To isolate the exact contribution of data cleaning from visual fine-tuning (`B1`
 
 ## Section 6 (Track A Portion): Effect of Fine-Tuning (`B1`) & Data Cleaning (`E1`)
 
-> **[PENDING KAGGLE T4 GPU]:** Run `modules/dat/kaggle_runner_b1_e1.ipynb` on branch `Dat`, copy `preds_b1_dat.json`, `preds_e1_dat.json`, and `dat_b1_e1_loss.png` back into the repo, then replace the placeholder cells below with the verified evaluator output (`B0 -> B1 -> E1 -> E2 -> E3`).
+All five experiments (`B0 -> B1 -> E1 -> E2 -> E3`) are evaluated simultaneously on the identical leak-free **Book-Level Test Split (`N=236`)** and **60-sample Gold Test Subset** using the shared `modules/ban/evaluator.py` with GPU multilingual `BERTScore` (`xlm-roberta-base`). Both `B1` and `E1` trained to completion on Google Colab GPU in ~91 minutes each (296 optimizer steps, 2 epochs).
 
 ```latex
 \begin{table*}[t]
 \centering
 \small
-\begin{tabular}{lcccccccc}
+\begin{tabular}{lccccccccc}
 \toprule
-\textbf{Experiment} & \textbf{N} & \textbf{ROUGE-L} $\uparrow$ & \textbf{BLEU-4} $\uparrow$ & \textbf{METEOR} $\uparrow$ & \textbf{CIDEr-D} $\uparrow$ & \textbf{BERTScore} $\uparrow$ & \textbf{Ent. F1} $\uparrow$ & \textbf{Rep-4g} $\downarrow$ \\
+\textbf{Experiment} & \textbf{N} & \textbf{ROUGE-L} $\uparrow$ & \textbf{BLEU-4} $\uparrow$ & \textbf{METEOR} $\uparrow$ & \textbf{CIDEr-D} $\uparrow$ & \textbf{BERTScore} $\uparrow$ & \textbf{Ent. F1} $\uparrow$ & \textbf{OCR Rec} $\uparrow$ & \textbf{Rep-4g} $\downarrow$ \\
 \midrule
-B0: Zero-Shot Qwen2.5-VL-3B *(ref)* & 236 & 14.12 & 4.11 & 17.43 & 0.256 & 84.02 & 27.66 & 0.47\% \\
-B1: Raw QLoRA (`image_only`) & 236 & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} \\
-E1: Cleaned QLoRA (`image_only`) & 236 & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} & \textit{[PEND]} \\
-E2: Grounded QLoRA *(Track B ref)* & 236 & 27.00 & 16.57 & 37.00 & 0.895 & 88.14 & 43.53 & 0.41\% \\
+B0: Zero-Shot Qwen2.5-VL-3B & 236 & 14.12 & 4.11 & 17.43 & 0.256 & 84.02 & 27.66 & 47.90 & 0.47\% \\
+B1: Raw QLoRA (`image_only`) & 236 & 26.98 & 14.99 & 35.20 & 0.823 & 88.07 & 46.24 & 61.76 & 0.57\% \\
+\textbf{E1: Cleaned QLoRA (`image_only`)} & 236 & \textbf{28.04} & \textbf{16.79} & 36.93 & \textbf{0.943} & \textbf{88.30} & \textbf{48.98} & \textbf{63.13} & 0.50\% \\
+E2: Grounded QLoRA (`full_grounded`) & 236 & 27.00 & 16.57 & \textbf{37.00} & 0.895 & 88.14 & 43.53 & 55.15 & 0.41\% \\
+E3: Qwen2-VL-2B Grounded & 236 & 23.23 & 9.36 & 27.74 & 0.384 & 87.50 & 47.63 & 42.51 & \textbf{0.35\%} \\
 \bottomrule
 \end{tabular}
-\caption{Controlled 4-step progression isolating visual fine-tuning (`B0->B1`), data cleaning (`B1->E1`), and OCR+context grounding (`E1->E2`) on the book-level Test split ($N=236$).}
+\caption{Unified 5-way ablation isolating visual QLoRA fine-tuning (`B0->B1`), data cleaning (`B1->E1`), OCR+context grounding (`E1->E2`), and backbone scale (`E2->E3`) on the book-level Test split ($N=236$, GPU `xlm-roberta-base` BERTScore).}
 \label{tab:dat-b1-e1}
 \end{table*}
 ```
+
+1. **Visual QLoRA Fine-Tuning (`B0` $\rightarrow$ `B1`):** Fine-tuning `Qwen2.5-VL-3B-Instruct` on raw `figure_detail` captions nearly doubles **ROUGE-L** (`14.12 -> 26.98`, **+12.86**), more than triples **BLEU-4** (`4.11 -> 14.99`, **+10.88**) and **CIDEr-D** (`0.256 -> 0.823`, **3.2$\times$**), lifts **BERTScore** by **+4.05** (`84.02 -> 88.07`), boosts **Entity F1** by **+18.58** (`27.66 -> 46.24`), and raises **OCR Recall** by **+13.86** (`47.90 -> 61.76`).
+2. **Data Cleaning & Format Normalization (`B1` $\rightarrow$ `E1`):** Under identical architecture and hyperparameters, removing the 4 degenerate loops and stripping Markdown/AI preambles improves **every single automatic metric**: **+1.06 ROUGE-L** (`26.98 -> 28.04`), **+1.80 BLEU-4** (`14.99 -> 16.79`), **+1.73 METEOR** (`35.20 -> 36.93`), **+0.120 CIDEr-D** (`0.823 -> 0.943`), **+0.23 BERTScore** (`88.07 -> 88.30`), **+2.74 Entity F1** (`46.24 -> 48.98`), and **+1.37 OCR Recall** (`61.76 -> 63.13`), while cutting 4-gram repetition by **12.3% relative** (`0.57% -> 0.50%`) and median latency by **7.6%** (`50.96s -> 47.06s`). Gains are strongest on **Picture Books** (`Entity F1: 47.20 -> 58.10`, **+10.90 pts**) and on the **60-sample Gold Test subset** (`ROUGE-L: 25.80 -> 27.38`, `CIDEr-D: 0.813 -> 0.962`, `Entity F1: 51.50 -> 54.17`).
+3. **Training Dynamics & Loss-Metric Divergence (`reports/charts/dat_b1_e1_loss.png`):** Both `B1` (`91.41` min) and `E1` (`91.14` min) converge smoothly over 296 steps. Notably, `B1`'s raw validation loss (`0.8132` @ step 280) appears numerically lower than `E1`'s (`0.8742` @ step 296) because the raw validation split contains **3 degenerate repetition loops** plus formulaic Markdown/AI-preamble tokens with artificially low entropy — demonstrating that raw cross-entropy validation loss underestimates the true test-time benefit of data cleaning.
+4. **Complementary Trade-off (`E1` vs. `E2`):** `E1` (`image_only`, cleaned) achieves the highest overall surface and entity scores by avoiding distraction from unrelated surrounding page prose, whereas `E2` (`full_grounded`) further reduces repetition (`0.41%` vs. `0.50%`), edges **METEOR** (`37.00`), and enables explicit OCR-coverage uncertainty flagging in `HistoricalFactualityVerifier`. Note that balanced anti-hallucination prompting yields `0.0%` raw Markdown/preamble leakage across all fine-tuned outputs (`B1`, `E1`, `E2`), while `E1` keeps outputs slightly richer (`270.7` vs. `253.3` avg. words).

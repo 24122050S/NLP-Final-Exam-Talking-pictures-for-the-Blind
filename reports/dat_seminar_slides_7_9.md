@@ -3,7 +3,7 @@
 > **Bám sát phân công tại [TEAM_ROLES.md](../TEAM_ROLES.md):**
 > - **Slide 7:** Phân tích bộ dữ liệu `Dataset/` (14 cuốn, 1.417 trang, 1.629 hình) & Chiến lược chia tập **Book-Level Split (0 rò rỉ sách)**.
 > - **Slide 8:** Kiểm định chất lượng dữ liệu thực tế (4 mẫu lặp vô tận, Markdown/preamble, ảo giác lịch sử), quy trình làm sạch `E1` & tập kiểm định tay `gold_test_subset.jsonl` (60 mẫu).
-> - **Slide 9:** `QualityGatePlugin` (0,0% FRR trên 1.629 ảnh thật, p50 `28,24 ms` thuần CPU) & Thiết kế đối chứng `B1` vs `E1` *(sẵn khung điền kết quả Kaggle T4 GPU)*.
+> - **Slide 9:** `QualityGatePlugin` (0,0% FRR trên 1.629 ảnh thật, p50 `28,24 ms` thuần CPU) & Kết quả đối chứng thật **`B1` vs `E1`** (hoàn tất trên Google Colab GPU, 236 mẫu Test + 60 mẫu Gold Test + GPU `BERTScore`).
 
 ---
 
@@ -71,16 +71,17 @@
     - *Ghi chú phân tích:* Với điều kiện giảm tương phản nặng kèm mờ (`×0,28`, `r=2,2`), phương sai Laplacian giảm theo bình phương nên `98%` bị chặn an toàn — gợi mở hướng chuẩn hóa sắc nét theo độ tương phản.
   - Hình chèn: `reports/charts/dat_quality_gate_benchmark.png`
 
-- **Cột phải — Thực nghiệm đối chứng `B1` vs `E1` (cùng cấu hình `E2`):**
+- **Cột phải — Thực nghiệm đối chứng `B1` vs `E1` (cùng siêu tham số `E2`, hoàn tất ~91 phút/mô hình):**
   - Backbone: `Qwen2.5-VL-3B-Instruct`, QLoRA 4-bit (`r=16, α=32, lr=2e-4, epochs=2, image_only, decoding=balanced`).
-  - Biến duy nhất: **Raw (gồm 4 mẫu lặp + Markdown/preamble)** vs **Cleaned**.
+  - Biểu đồ loss: `reports/charts/dat_b1_e1_loss.png` *(lưu ý khoa học: `val_loss` thô của `B1` thấp hơn `0,8132 vs 0,8742` vì tập val thô dính 3 mẫu lặp + boilerplate dễ đoán, nhưng khi chấm Test thì `E1` thắng mọi chỉ số!)*.
 
-| Exp | ROUGE-L | BLEU-4 | CIDEr-D | BERTScore | Ent. F1 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `B0` Zero-Shot *(Tài/Bản)* | 14,12 | 4,11 | 0,256 | 84,02 | 27,66 |
-| **`B1` Raw QLoRA *(Đạt)*** | *[PENDING]* | *[PENDING]* | *[PENDING]* | *[PENDING]* | *[PENDING]* |
-| **`E1` Cleaned QLoRA *(Đạt)*** | *[PENDING]* | *[PENDING]* | *[PENDING]* | *[PENDING]* | *[PENDING]* |
-| `E2` Grounded *(Bản)* | 27,00 | 16,57 | 0,895 | 88,14 | 43,53 |
+| Exp | ROUGE-L | BLEU-4 | CIDEr-D | BERTScore | Ent. F1 | OCR Rec |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `B0` Zero-Shot *(Tài/Bản)* | 14,12 | 4,11 | 0,256 | 84,02 | 27,66 | 47,90 |
+| **`B1` Raw QLoRA *(Đạt)*** | 26,98 | 14,99 | 0,823 | 88,07 | 46,24 | 61,76 |
+| **`E1` Cleaned QLoRA *(Đạt)*** | **28,04** | **16,79** | **0,943** | **88,30** | **48,98** | **63,13** |
+| `E2` Grounded *(Bản)* | 27,00 | 16,57 | 0,895 | 88,14 | 43,53 | 55,15 |
+| `E3` Qwen2-VL-2B *(Bản)* | 23,23 | 9,36 | 0,384 | 87,50 | 47,63 | 42,51 |
 
-### Ghi chú thuyết trình (~45 giây)
-> *"Trước khi ảnh đi vào OCR và VLM, QualityGatePlugin lọc ảnh lỗi ngay trên CPU với thời gian trung vị 28,2 ms, đạt 0% chặn nhầm trên toàn bộ 1.629 ảnh thật và 100% F1 trên 600 mẫu lỗi nặng. Phần còn lại của Track A là chạy cặp đối chứng B1 và E1 cùng siêu tham số với E2 để tách bạch chính xác đóng góp của bước làm sạch dữ liệu."*
+### Ghi chú thuyết trình (~55 giây)
+> *"Trước khi ảnh đi vào OCR và VLM, QualityGatePlugin lọc ảnh lỗi ngay trên CPU với trung vị 28,2 ms, đạt 0% chặn nhầm trên 1.629 ảnh thật và 100% F1 trên 600 mẫu lỗi nặng. Trên bảng Ablation 5 bậc, chỉ riêng bước fine-tune QLoRA (B0→B1) đã tăng gấp 3,2 lần CIDEr-D (0,256→0,823) và +18,6 điểm Entity F1. Đặc biệt, khi làm sạch dữ liệu giữ nguyên toàn bộ siêu tham số (B1→E1), mô hình tăng đồng loạt trên mọi thước đo: ROUGE-L 28,04, BLEU-4 16,79, CIDEr-D 0,943, BERTScore 88,30 và Entity F1 48,98 (tăng +10,9 điểm trên Picture Book!), đồng thời giảm lặp 4-gram và giảm 7,6% độ trễ suy luận."*
