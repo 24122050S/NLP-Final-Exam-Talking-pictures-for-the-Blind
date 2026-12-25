@@ -1,235 +1,162 @@
 # Talking Pictures for the Blind — Vietnamese Historical Illustrated Books & Textbooks
 
-Hệ thống trợ năng chuyển đổi hình minh họa trong **sách tranh và SGK Lịch sử Việt Nam** (tranh minh họa, bản đồ, biểu đồ, dòng thời gian, sơ đồ) thành **mô tả tiếng Việt trung thực (ít ảo giác lịch sử)** và **giọng đọc tiếng Việt đa mức độ** (*ngắn gọn / trung bình / chi tiết*).
+Hệ thống trợ năng chuyển đổi **1.629 hình minh họa** trong **14 cuốn sách tranh & SGK Lịch sử Việt Nam** (tranh vẽ, bản đồ, biểu đồ, dòng thời gian, sơ đồ) thành **mô tả tiếng Việt trung thực lịch sử** và **giọng đọc tiếng Việt đa mức độ** (*ngắn gọn / trung bình / chi tiết*) cho học sinh khiếm thị.
 
-Tài liệu này hướng dẫn cài đặt môi trường, thứ tự chạy lại từng module/notebook và cách đối chiếu số liệu trong các báo cáo tại thư mục `reports/`.
+Tài liệu này hướng dẫn chi tiết cách **kiểm chứng lại toàn bộ số liệu trong báo cáo trên CPU (~2–3 phút)**, cách **chạy Web Demo trợ năng**, và cách **chạy lại toàn bộ quá trình huấn luyện/suy luận trên GPU (Colab / Kaggle)**.
 
 ---
 
-## 1. Kiến Trúc Pipeline 4 Plugin Độc Lập
+## 1. Kiểm Chứng Nhanh Toàn Bộ Số Liệu Báo Cáo (Dành Cho Giảng Viên — CPU ~2–3 Phút)
+
+> **Không cần GPU hay API key.** Từ thư mục gốc của repo (sau khi cài thư viện ở Mục 3 và có sẵn thư mục `Dataset/`):
+
+```bash
+python reproduce_metrics.py
+```
+
+Lệnh duy nhất này tự động chạy lại và kiểm chứng trực tiếp **5 hạng mục**:
+1. **Track A (Đạt):** `modules/dat/self_test.py --check-gpu-preds` (**16/16 PASS** — xác minh `data/manifest.jsonl` đủ 1.629 ảnh, `0` rò rỉ sách, 4 mẫu degenerate, `QualityGatePlugin`, `preds_b1_dat.json` & `preds_e1_dat.json` đủ 236 ảnh).
+2. **Track B (Bản):** `modules/ban/self_test.py --check-gpu-preds` (**15/15 PASS** — xác minh bộ lọc ảo giác lịch sử `HistoricalFactualityVerifier`, `CaptionPlugin`, `evaluator.py`, `preds_e2_ban.json` & `preds_e3_ban.json`).
+3. **Track C (Sang):** `modules/sang/eval_tts_on_e2.py --skip-tts-network` (chạy lại benchmark `TTSPlugin` trực tiếp trên 236 đầu ra thật của `E2`: `100%` sạch Markdown/preamble, `100%` tuân thủ ngân sách từ 3 mức, `30/30` cảnh báo `is_uncertain`, LRU cache `< 2 ms`).
+4. **Track D (Tài):** `modules/tai/self_test.py` (xác minh `PluginRegistry`, FastAPI + Web Demo WCAG AAA, `judge_eval.py`, và E2E latency benchmark).
+5. **Tái tính toán & đối chiếu bảng Ablation 6 mô hình (`B0`, `B0-Tai`, `B1`, `E1`, `E2`, `E3`):** Chấm lại toàn bộ `outputs/preds_*.json` trên `Test N=236` và tập `Gold-30` xác minh tay (Sang 15 + Bản 15), đối chiếu sai số `≤ 0.02` với `reports/unified_team_ablation.json`.
+
+*(Nếu muốn kiểm tra nhanh trong ~30 giây không chấm lại 236 mẫu: `python reproduce_metrics.py --quick`; nếu máy có CUDA GPU muốn tính lại cả `BERTScore`: `python reproduce_metrics.py --with-bertscore`.)*
+
+---
+
+## 2. Kiến Trúc Pipeline 4 Plugin & Cấu Trúc Thư Mục
 
 ```text
 Ảnh hình minh họa (+ ngữ cảnh trang)
-  -> [Đạt - Track A] QualityGatePlugin   (kiểm tra mờ/tối/độ phân giải, cờ adaptive preprocessing)
+  -> [Đạt - Track A] QualityGatePlugin   (kiểm tra mờ/tối/độ phân giải trên CPU, p50 = 28.2 ms)
   -> [Sang - Track C] OCRSafetyPlugin    (RapidOCR PP-OCRv6 + VietOCR + Recursive XY-Cut + Adaptive Preproc)
-  -> [Bản - Track B] CaptionPlugin       (QLoRA VLM: OCR- & Page-Context Grounded + Confidence Filter)
+  -> [Bản - Track B] CaptionPlugin       (QLoRA VLM + OCR/Page-Context Grounding + HistoricalFactualityVerifier)
   -> [Sang - Track C] TTSPlugin          (làm sạch Markdown/preamble, chuẩn hóa thuật ngữ lịch sử, Edge-TTS 3 mức)
-  -> [Tài - Track D] FastAPI + Web Demo  (hỗ trợ ARIA/bàn phím/screen reader + đo E2E latency)
+  -> [Tài - Track D] FastAPI + Web Demo  (giao diện WCAG AAA, phím tắt, ARIA screen reader + đo E2E latency)
 ```
-
-Hợp đồng dữ liệu dùng chung được giữ cố định tại `shared/interfaces.py`.
-
----
-
-## 2. Cấu Trúc Thư Mục
 
 ```text
 .
-├── Dataset/                         # Dữ liệu gốc 14 cuốn (1.629 ảnh crop; KHÔNG commit lên Git)
+├── Dataset/                            # 14 cuốn sách (1.417 trang, 1.629 ảnh PNG; nằm trong gói Drive nộp bài)
 ├── data/
-│   ├── manifest.jsonl               # Book-level split cố định: Train=1.183 | Val=210 | Test=236
-│   └── gold_test_subset.jsonl       # 60 mẫu Test phân tầng dùng để duyệt tay hiệu đính lịch sử
+│   ├── manifest.jsonl                  # Book-level split cố định: Train=1.183 | Val=210 | Test=236 (0 rò rỉ sách)
+│   └── gold_test_subset.jsonl          # 60 mẫu Test phân tầng (30/60 đã xác minh trực quan: Sang 15 + Bản 15)
 ├── shared/
-│   └── interfaces.py                # 4 dataclass dùng chung: Quality, Caption, OCRSafety, Speech
+│   └── interfaces.py                   # 4 dataclass dùng chung: QualityOutput, CaptionOutput, OCRSafetyOutput, SpeechOutput
 ├── modules/
-│   ├── dat/                         # [Track A] EDA, manifest, QualityGatePlugin, B1/E1 runner
-│   ├── ban/                         # [Track B] QLoRA E2/E3, CaptionPlugin, evaluator.py
-│   ├── sang/                        # [Track C] OCRSafetyPlugin, TTSPlugin, OCR cache & robustness eval
-│   └── tai/                         # [Track D] B0 zero-shot, LLM-as-a-Judge & Entity F1, FastAPI Web Demo
+│   ├── dat/                            # [Track A] EDA, manifest, QualityGatePlugin, B1/E1 Kaggle & Colab runners
+│   ├── ban/                            # [Track B] QLoRA E2/E3, FactualityFilter, CaptionPlugin, evaluator.py, notebooks
+│   ├── sang/                           # [Track C] OCRSafetyPlugin, TTSPlugin, OCR 55-fig/robustness/E2-TTS evals
+│   └── tai/                            # [Track D] B0 zero-shot, LLM-as-a-Judge & Entity F1, FastAPI WCAG Web Demo
 ├── outputs/
-│   ├── ocr_cache_all.json           # Cache OCR trên toàn bộ 1.629 ảnh (516 ảnh có chữ)
-│   ├── preds_b0_tai.json            # Dự đoán B0 (N=236)
-│   ├── preds_b0_qwen25vl_zeroshot.json  # Dự đoán B0 Qwen2.5-VL-3B zero-shot (N=236)
-│   ├── preds_e2_ban.json            # Dự đoán E2 Qwen2.5-VL-3B grounded (N=236)
-│   ├── preds_e2_greedy_ablation.json # Ablation decoding greedy (N=60)
-│   └── preds_e3_ban.json            # Dự đoán E3 Qwen2-VL-2B grounded (N=236)
-├── reports/                         # Bảng số liệu (.md/.json/.tex), bản nháp báo cáo/slide, biểu đồ PNG
-├── ROADMAP.md                       # Lộ trình chi tiết đồ án
-└── TEAM_ROLES.md                    # Phân công 4 thành viên & checklist
+│   ├── ocr_cache_all.json              # Cache OCR cho toàn bộ 1.629 ảnh (516 ảnh có chữ)
+│   ├── preds_b0_qwen25vl_zeroshot.json # B0 Zero-Shot Qwen2.5-VL-3B (N=236)
+│   ├── preds_b0_tai.json               # B0 Zero-Shot Qwen2-VL-2B (Tài, N=236)
+│   ├── preds_b1_dat.json               # B1 Raw QLoRA Qwen2.5-VL-3B (Đạt, N=236)
+│   ├── preds_e1_dat.json               # E1 Cleaned QLoRA Qwen2.5-VL-3B (Đạt, N=236)
+│   ├── preds_e2_ban.json               # E2 Grounded QLoRA Qwen2.5-VL-3B (Bản, N=236)
+│   ├── preds_e2_greedy_ablation.json   # Decoding ablation Greedy vs Balanced (N=60)
+│   └── preds_e3_ban.json               # E3 Grounded QLoRA Qwen2-VL-2B (Bản, N=236)
+├── reports/
+│   ├── unified_team_ablation.md/.json  # Bảng tổng hợp 6 mô hình (Test-236 + Gold-30 + Gold-60)
+│   ├── final_seminar_20_slides.md      # Bộ Slide Seminar hoàn chỉnh đúng 20 slide
+│   ├── acl_short_paper/                # Mã nguồn LaTeX ACL Short Paper (main.tex, references.bib, README.md)
+│   ├── charts/                         # Toàn bộ biểu đồ 300-DPI chuẩn báo cáo
+│   └── {dat,ban,sang,tai}_*.md/.tex    # Báo cáo chi tiết từng Track & Error Analysis
+├── reproduce_metrics.py                # 1 lệnh kiểm chứng tự động toàn bộ 4 track & số liệu báo cáo
+├── ROADMAP.md
+└── TEAM_ROLES.md
 ```
 
 ---
 
 ## 3. Yêu Cầu Môi Trường & Cài Đặt
 
-### 3.1. Yêu cầu chung
-- **Python:** 3.10–3.12 *(Colab có thể chạy 3.12/3.13; xem lưu ý cài `vietocr` bên dưới)*.
-- **CPU cục bộ:** Đủ để chạy `manifest.jsonl`, EDA, `QualityGatePlugin`, `evaluator.py` (không `--with-bertscore`), `judge_eval.py` (chế độ `heuristic` hoặc `gemini`), và Web Demo chế độ mock/Gemini.
-- **GPU (khuyến nghị Kaggle / Google Colab T4 16GB trở lên):** Dùng cho OCR hàng loạt (`build_ocr_cache.py`), huấn luyện QLoRA (`B1/E1/E2/E3`), inference VLM (`B0/B1/E1/E2/E3`) và `BERTScore`.
-
-### 3.2. Cài đặt thư viện theo từng phần
-
-Tạo môi trường ảo (khuyến nghị):
+- **Python:** 3.10–3.12 *(khuyến nghị tạo môi trường ảo `.venv`)*.
+- **Chạy kiểm chứng số liệu & Web Demo (CPU):** Chỉ cần máy tính thường, không cần GPU.
+- **Chạy lại huấn luyện & suy luận VLM / OCR hàng loạt (GPU):** Google Colab hoặc Kaggle `GPU T4 x2` (16GB VRAM).
 
 ```bash
 python -m venv .venv
-# Windows (PowerShell):
+# Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # Linux / macOS:
 source .venv/bin/activate
-```
 
-Cài đặt dependencies theo nhu cầu:
+# Cài tối thiểu để chạy reproduce_metrics.py, evaluator.py, EDA, QualityGate & Web Demo (CPU):
+pip install -r modules/dat/requirements.txt -r modules/tai/requirements.txt
 
-```bash
-# Track A (Đạt - EDA, manifest, QualityGatePlugin)
-pip install -r modules/dat/requirements.txt
-
-# Track B (Bản - QLoRA VLM, BERTScore, evaluator)
+# Cài thêm nếu chạy GPU training/inference VLM & BERTScore (Track B):
 pip install -r modules/ban/requirements.txt
 
-# Track C (Sang - OCR hybrid, Adaptive Preproc, Edge-TTS)
+# Cài thêm nếu chạy lại Hybrid OCR + Edge-TTS (Track C):
 pip install -r modules/sang/requirements.txt
-# Lưu ý trên Python 3.12/3.13 (Colab), cài vietocr với --no-deps để giữ Pillow/NumPy mới:
 pip install --no-deps vietocr
-
-# Track D (Tài - FastAPI Web Demo, judge_eval, benchmark_e2e)
-pip install -r modules/tai/requirements.txt
 ```
 
-> **Biến môi trường tùy chọn (không commit secret):** Nếu chạy Web Demo với Gemini Vision hoặc `judge_eval.py --backend gemini`, đặt `GEMINI_API_KEY` trong file `.env` (hoặc biến môi trường).
+> **Biến môi trường tùy chọn (không commit secret):** Nếu chạy Web Demo với Gemini Vision hoặc `judge_eval.py --backend gemini`, đặt `GEMINI_API_KEY` trong tệp `.env` ở thư mục gốc.
 
 ---
 
-## 4. Chuẩn Bị Dữ Liệu
+## 4. Hướng Dẫn Chạy Lại Chi Tiết Từng Thực Nghiệm
 
-1. Giải nén bộ dữ liệu 14 cuốn sách vào thư mục gốc `Dataset/` sao cho khớp đường dẫn trong `data/manifest.jsonl`, ví dụ:
-   - `Dataset/Hai Ba Trung/LSVNBT_T.06.jsonl`
-   - `Dataset/Hai Ba Trung/Hai Ba Trung_Crop/figure_page2_0.png`
-   - `Dataset/Lich Su va Dia Li 9/lich-su-va-dia-li-9.jsonl`
-2. **Không cần chạy lại OCR nếu chỉ muốn đối chiếu kết quả VLM:** repo đã có sẵn `data/manifest.jsonl` (1.629 dòng) và `outputs/ocr_cache_all.json` (1.629 ảnh, 516 ảnh có chữ).
+### 4.1. Chạy lại trên CPU (EDA, QualityGate, Evaluator, Judge, TTS, Web Demo)
 
----
-
-## 5. Thứ Tự Chạy Lại Toàn Bộ Thực Nghiệm
-
-Chạy tất cả các lệnh từ **thư mục gốc repo**.
-
-### Bước 1 — Dữ liệu, EDA & QualityGate (Track A — Đạt)
 ```bash
-# 1. Tạo / xác minh manifest chia theo đầu sách (train=1183, val=210, test=236)
+# 1. Track A — Tạo/xác minh manifest, EDA (1.629 ảnh) & QualityGatePlugin (1.629 sạch + 800 suy biến)
 python modules/dat/build_manifest.py
-
-# 2. Chạy EDA & xuất báo cáo chất lượng dữ liệu + 2 biểu đồ
 python modules/dat/eda_audit.py
-
-# 3. Đánh giá QualityGatePlugin trên 1.629 ảnh thật + 800 mẫu suy biến
 python modules/dat/eval_quality_gate.py
-```
-**Đầu ra đối chiếu:** `data/manifest.jsonl`, `reports/dat_eda_report.md`, `reports/dat_quality_gate_eval.md`, `reports/charts/dat_*.png`.
 
-### Bước 2 — OCR Hybrid, Adaptive Preprocessing & TTS (Track C — Sang)
-*(Khuyến nghị chạy trên Google Colab GPU qua [modules/sang/colab_runner.ipynb](modules/sang/colab_runner.ipynb))*
-```bash
-# Kiểm tra nhanh không cần tải trọng số OCR
-python modules/sang/build_ocr_cache.py --dry-run
+# 2. Track B — Chấm lại toàn bộ bảng Ablation & Error Analysis (thêm --with-bertscore nếu có GPU)
+python modules/ban/evaluator.py --all-preds outputs/preds_*.json --manifest data/manifest.jsonl --gold-manifest data/gold_test_subset.jsonl
 
-# Xây dựng cache OCR cho toàn bộ 1.629 ảnh (resumable trên GPU)
-python modules/sang/build_ocr_cache.py --device cuda --resume
+# 3. Track C — Chạy lại benchmark TTSPlugin trên 236 đầu ra thật của E2
+python modules/sang/eval_tts_on_e2.py --skip-tts-network
 
-# Đánh giá 4-way OCR ablation trên 55 ảnh lịch sử + TTS trên 70 caption
-python modules/sang/eval_history_dataset.py --device cuda
+# 4. Track D — Chấm Historical Entity F1 & Judge (offline: heuristic | API: gemini)
+python -m modules.tai.judge_eval --manifest data/manifest.jsonl --all-preds outputs/preds_*.json --backend heuristic --judge-samples 50 --output-dir reports
 
-# Sinh biểu đồ Track C
-python modules/sang/generate_report_charts.py
-```
-**Đầu ra đối chiếu:** `outputs/ocr_cache_all.json`, `reports/sang_history_eval.md`, `reports/sang_history_robustness.md`, `reports/charts/`.
-
-### Bước 3 — Huấn luyện & Suy luận các mô hình VLM (GPU Colab / Kaggle T4)
-
-| Thực nghiệm | Mục tiêu | Script / Notebook | Đầu ra dự đoán |
-| :--- | :--- | :--- | :--- |
-| **`B0` (Tài)** | Zero-shot VLM (`image_only`) | `modules/tai/kaggle_b0_runner.ipynb` hoặc `python -m modules.tai.run_b0_zeroshot --backbone vintern --output outputs/preds_b0_tai.json` | `outputs/preds_b0_tai.json` *(đã có, N=236)* |
-| **`B0` Qwen (Bản)** | Zero-shot `Qwen2.5-VL-3B-Instruct` | `modules/ban/kaggle_runner.ipynb` | `outputs/preds_b0_qwen25vl_zeroshot.json` *(đã có, N=236)* |
-| **`B1` & `E1` (Đạt)** | Raw QLoRA vs Cleaned QLoRA (`image_only`) | `modules/dat/kaggle_runner_b1_e1.ipynb` hoặc `python modules/dat/run_b1_e1.py --exp all --stage all` | `outputs/preds_b1_dat.json`, `outputs/preds_e1_dat.json` *(chưa chạy xong)* |
-| **`E2` (Bản)** | `Qwen2.5-VL-3B` + OCR & Page-Context Grounding | `modules/ban/kaggle_runner.ipynb` (phần tiếp: `kaggle_runner_part2.ipynb`, Colab: `colab_runner.ipynb`) hoặc `modules/ban/train_vlm_qlora.py` + `infer_vlm.py` | `outputs/preds_e2_ban.json` *(đã có, N=236)* |
-| **`E3` (Bản)** | So sánh backbone `Qwen2-VL-2B-Instruct` Grounded | `modules/ban/kaggle_runner_e3.ipynb` | `outputs/preds_e3_ban.json` *(đã có, N=236)* |
-
-Ví dụ lệnh huấn luyện & suy luận CLI cho `E2`:
-```bash
-python modules/ban/train_vlm_qlora.py \
-  --backbone qwen25vl \
-  --grounding-mode full_grounded \
-  --output-dir checkpoints/e2_qwen25vl_grounded \
-  --epochs 2 --grad-accum 8 --lr 2e-4
-
-python modules/ban/infer_vlm.py \
-  --backbone qwen25vl \
-  --adapter-path checkpoints/e2_qwen25vl_grounded \
-  --grounding-mode full_grounded \
-  --decoding-preset balanced \
-  --split test \
-  --output outputs/preds_e2_ban.json \
-  --resume
-```
-
-Kiểm tra cấu hình `B1/E1` cục bộ (CPU, không tải model):
-```bash
-python modules/dat/run_b1_e1.py --exp all --stage dry_run
-```
-
-### Bước 4 — Chấm điểm Tổng hợp & Error Analysis (Đối chiếu số liệu báo cáo)
-```bash
-# Bảng Ablation tự động (ROUGE-L, BLEU-4, METEOR, CIDEr-D, Entity F1, Rep-4g, Latency)
-# Thêm --with-bertscore nếu chạy trên máy có GPU & bert-score
-python modules/ban/evaluator.py --all-preds outputs/preds_*.json --with-bertscore
-
-# Chấm Historical Entity F1 & LLM-as-a-Judge (chế độ offline: heuristic | API: gemini / openai)
-python -m modules.tai.judge_eval \
-  --manifest data/manifest.jsonl \
-  --all-preds outputs/preds_*.json \
-  --backend heuristic \
-  --judge-samples 50 \
-  --output-dir reports
-```
-**Đầu ra đối chiếu:**
-- `reports/ban_ablation_table.md`, `reports/ban_ablation_table.tex`, `reports/ban_error_analysis.md`
-- `reports/tai_judge_eval.md`, `reports/tai_judge_eval.tex`, `reports/tai_judge_rubric_appendix.md`
-
-### Bước 5 — Benchmark E2E Latency & Chạy Web Demo Trợ Năng (Track D — Tài)
-```bash
-# Đo độ trễ End-to-End theo 3 mức nghe (concise / medium / detailed)
-python -m modules.tai.benchmark_e2e --runs 15 --output-dir reports
-
-# Chạy Web Demo (chế độ mặc định — không cần GPU)
+# 5. Track D — Chạy Web Demo Trợ Năng WCAG AAA (mở http://127.0.0.1:8000)
 uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
-
-# Chạy Web Demo với 4 real plugins:
-# Linux / macOS / Git Bash:
-USE_REAL_PLUGINS=true uvicorn modules.tai.app.main:app --host 0.0.0.0 --port 8000
-# Windows PowerShell:
-$env:USE_REAL_PLUGINS="true"; uvicorn modules.tai.app.main:app --host 0.0.0.0 --port 8000
 ```
-Mở trình duyệt tại `http://127.0.0.1:8000`.
 
-> **Lưu ý minh bạch:** File `reports/tai_e2e_latency.json` hiện lưu kết quả ở chế độ `gemini` với `active_plugins` dạng `mock` (chưa đo trên 4 real plugins cùng lúc).
+### 4.2. Chạy lại Huấn luyện & Suy luận trên GPU (Colab / Kaggle Notebooks)
+
+| Thực nghiệm | Mục tiêu | Notebook / CLI tái lập trên GPU | Đầu ra đã lưu sẵn |
+| :--- | :--- | :--- | :--- |
+| **OCR Cache + 55-fig Eval (Sang)** | `RapidOCR+VietOCR+XY-Cut+Adaptive` (1.629 ảnh & 55 ảnh benchmark) | `modules/sang/colab_runner.ipynb` · `modules/sang/eval_history_dataset.py` | `outputs/ocr_cache_all.json`, `reports/sang_history_eval.md` |
+| **`B0` Zero-Shot (Tài)** | Zero-shot `Qwen2-VL-2B` (`image_only`) | `modules/tai/kaggle_b0_runner.ipynb` · `modules/tai/run_b0_zeroshot.py` | `outputs/preds_b0_tai.json` (`N=236`) |
+| **`B0` Zero-Shot (Bản)** | Zero-shot `Qwen2.5-VL-3B` (`image_only`) | `modules/ban/kaggle_runner.ipynb` (Cell 4) | `outputs/preds_b0_qwen25vl_zeroshot.json` (`N=236`) |
+| **`B1` & `E1` (Đạt)** | Raw QLoRA vs Cleaned QLoRA (`Qwen2.5-VL-3B`, `image_only`) | `modules/dat/colab_runner_b1_e1.ipynb` · `modules/dat/kaggle_runner_b1_e1.ipynb` · `modules/dat/run_b1_e1.py` | `outputs/preds_b1_dat.json`, `outputs/preds_e1_dat.json` (`N=236`) |
+| **`E2` + Decoding (Bản)** | Grounded QLoRA `Qwen2.5-VL-3B` (OCR + Page Context) + Greedy Ablation | `modules/ban/kaggle_runner.ipynb` + `kaggle_runner_part2.ipynb` · `colab_runner.ipynb` | `outputs/preds_e2_ban.json` (`N=236`), `preds_e2_greedy_ablation.json` (`N=60`) |
+| **`E3` Backbone (Bản)** | Compact Grounded QLoRA `Qwen2-VL-2B` + Factuality Filter | `modules/ban/kaggle_runner_e3.ipynb` | `outputs/preds_e3_ban.json` (`N=236`) |
 
 ---
 
-## 6. Kiểm Thử Nhanh Từng Module (`self_test.py`)
+## 5. Bảng Tóm Tắt Kết Quả Đã Xác Minh (Khớp 100% Báo Cáo ACL & Slide)
 
-```bash
-python modules/dat/self_test.py
-python modules/ban/self_test.py
-python modules/sang/self_test.py
-python modules/tai/self_test.py
-```
+### 5.1. VLM Dense Captioning — Ablation 6 Mô Hình (`Test N=236` & `Gold-30` Xác Minh Tay)
+Chi tiết: [reports/unified_team_ablation.md](reports/unified_team_ablation.md), [reports/dat_ablation_5way.md](reports/dat_ablation_5way.md), [reports/tai_judge_eval.md](reports/tai_judge_eval.md).
+
+| Thực nghiệm | ROUGE-L (236) | BLEU-4 (236) | METEOR (236) | CIDEr-D (236) | BERTScore (236) | Ent. F1 (236) | METEOR (Gold-30) | OCR Rec (Gold-30) | Judge (1–5) | p50 (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `B0`: Zero-Shot `Qwen2.5-VL-3B` | 14.12 | 4.11 | 17.43 | 0.256 | 84.02 | 27.66 | 17.64 | 43.89 | 1.55 | 22.4 |
+| `B0`: Zero-Shot `Qwen2-VL-2B` (Tài) | 14.69 | 3.27 | 16.54 | 0.189 | — | 38.72 | 19.97 | 51.76 | 1.84 | **15.5** |
+| `B1`: Raw QLoRA (Đạt) | 26.98 | 14.99 | 35.20 | 0.823 | 88.07 | 46.24 | 34.22 | 73.10 | — | 51.0 |
+| **`E1`: Cleaned QLoRA (Đạt)** | **28.04** | **16.79** | 36.93 | **0.943** | **88.30** | **48.98** | **35.99** | **76.65** | — | 47.1 |
+| **`E2`: Grounded 3B (Bản)** | 27.00 | 16.57 | **37.00** | 0.895 | 88.14 | 43.53 | 33.86 | 63.65 | **2.37** | 57.4 |
+| `E3`: Grounded 2B (Bản) | 23.23 | 9.36 | 27.74 | 0.384 | 87.50 | 47.63 | 28.05 | 40.08 | 2.32 | 28.0 |
+
+### 5.2. Các Thành Phần Bổ Trợ (`QualityGate`, `OCR`, `TTS`, `Web Demo`)
+- **QualityGatePlugin (Đạt, CPU):** Clean False Reject (`N=1.629`): **`0.0%`** · Hard-Defect F1 (`N=600`): **`100.0%`** · Latency p50: **`28.24 ms`**.
+- **Hybrid OCR (Sang, Tesla T4, `N=55` ảnh lịch sử thật):** EasyOCR Baseline (`67.08%` Token F1, `CER 0.3412`, `WAcc 53.81%`) → **RapidOCR + VietOCR + XY-Cut + Adaptive** (**`92.12%` Token F1**, **`CER 0.1493`**, **`WAcc 78.96%`**); Adaptive thắng Fixed `5/5` điều kiện (**`+15.91%`** trên ảnh tối + mờ + nghiêng).
+- **TTSPlugin trên đầu ra `E2` (Sang, `N=236`):** Clean Markdown/preamble **`100.0%`**, đạt ngân sách từ 3 mức **`100.0%`**, gắn cảnh báo `is_uncertain` **`30/30`**, in-memory LRU cache hit **`p50 = 1.385 ms`**.
+- **Web Demo E2E Latency (Tài, cloud Gemini demo):** **`1.88 – 3.73 s`** p50 (QualityGate `~5.8 ms` + TTS `~4.5 ms` chiếm `< 0.5%`).
 
 ---
 
-## 7. Tóm Tắt Kết Quả Đã Có (Đối chiếu nhanh)
-
-Chi tiết đầy đủ nằm tại [reports/ban_ablation_table.md](reports/ban_ablation_table.md), [reports/tai_judge_eval.md](reports/tai_judge_eval.md), [reports/sang_history_eval.md](reports/sang_history_eval.md), và [reports/dat_quality_gate_eval.md](reports/dat_quality_gate_eval.md).
-
-- **VLM Captioning (Test, `N=236`):**
-  - `B0` Zero-Shot Qwen2.5-VL-3B: ROUGE-L `14.12` | BLEU-4 `4.11` | CIDEr-D `0.256` | BERTScore `84.02` | Entity F1 `27.66`
-  - `E2` Qwen2.5-VL-3B Grounded: ROUGE-L `27.00` | BLEU-4 `16.57` | CIDEr-D `0.895` | BERTScore `88.14` | Entity F1 `43.53`
-  - `E3` Qwen2-VL-2B Grounded: ROUGE-L `23.23` | BLEU-4 `9.36` | CIDEr-D `0.384` | BERTScore `87.50` | Entity F1 `47.63`
-  - *(Chưa có số liệu `B1`, `E1` — đang chờ chạy GPU.)*
-- **LLM-as-a-Judge (`gemini-2.5-flash`, `N=50`):**
-  - `b0_tai`: `1.84 / 5` | `b0_qwen25vl_zeroshot`: `1.55 / 5` | `e2_ban`: `2.37 / 5` | `e3_ban`: `2.32 / 5`
-- **OCR Hybrid (`N=55` ảnh lịch sử thật, Tesla T4):**
-  - `Exp A` EasyOCR raw: Token F1 `67.08%`, CER `0.3412`, WAcc `53.81%`
-  - `Exp D` RapidOCR + VietOCR + XY-Cut + Adaptive: Token F1 `92.12%`, CER `0.1493`, WAcc `78.96%`
-- **QualityGatePlugin (CPU):**
-  - Clean False Reject (`N=1.629`): `0.0%` | Hard-Degraded F1 (`N=600`): `100.0%` | Latency p50: `28.24 ms`
+## 6. Sản Phẩm Báo Cáo & Slide Trong Repo
+- **Báo cáo ACL Short Paper (tiếng Anh, ≤ 4 trang chính):** [reports/acl_short_paper/main.tex](reports/acl_short_paper/main.tex) *(xem hướng dẫn biên dịch Overleaf tại [reports/acl_short_paper/README.md](reports/acl_short_paper/README.md))*.
+- **Bộ Slide Seminar (đúng 20 slide):** [reports/final_seminar_20_slides.md](reports/final_seminar_20_slides.md).

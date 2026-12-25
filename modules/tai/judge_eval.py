@@ -780,7 +780,7 @@ def evaluate_predictions(
                         sample_id=sid,
                         book=row.get("book", ref_row.get("book", "Unknown")),
                         doc_type=doc_type,
-                        reference=effective_ref,
+                        reference=ref_text,
                         prediction=pred_text,
                         page_context=page_ctx,
                     )
@@ -789,7 +789,7 @@ def evaluate_predictions(
                         model=judge_model,
                         user_prompt=prompt,
                         prediction=pred_text,
-                        reference=effective_ref,
+                        reference=ref_text,
                         entity_stats=ent,
                     )
                     if backend != "heuristic":
