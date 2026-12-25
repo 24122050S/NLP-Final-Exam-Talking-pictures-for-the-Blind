@@ -22,6 +22,87 @@ from modules.tai.app.gemini_vision import load_env_gemini_key
 from modules.tai.app.registry import PluginRegistry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DATASET_DIR = PROJECT_ROOT / "Dataset"
+
+_CURATED_SAMPLE_SPECS = [
+    {
+        "id": "hai_ba_trung",
+        "folder": "Hai Ba Trung",
+        "title": "Hai Bà Trưng",
+        "subtitle": "Tập 6 · Năm 40 SCN",
+        "category": "Sách tranh",
+        "page_context": "Lịch sử Việt Nam bằng tranh, Tập 6: Hai Bà Trưng — Cuộc khởi nghĩa năm 40 sau Công nguyên tại Mê Linh.",
+    },
+    {
+        "id": "ly_thuong_kiet",
+        "folder": "Ly Thuong Kiet",
+        "title": "Lý Thường Kiệt",
+        "subtitle": "Như Nguyệt · 1077",
+        "category": "Sách tranh",
+        "page_context": "Lịch sử Việt Nam bằng tranh: Lý Thường Kiệt lãnh đạo cuộc kháng chiến chống Tống trên phòng tuyến sông Như Nguyệt năm 1077.",
+    },
+    {
+        "id": "ba_trieu",
+        "folder": "Nhuy Kieu Tuong Quan Ba Trieu",
+        "title": "Bà Triệu",
+        "subtitle": "Khởi nghĩa · 248 SCN",
+        "category": "Sách tranh",
+        "page_context": "Lịch sử Việt Nam bằng tranh: Nhụy Kiều Tướng Quân Bà Triệu khởi nghĩa năm 248 tại núi Nưa, Thanh Hóa.",
+    },
+    {
+        "id": "sgk_ls8",
+        "folder": "Lich Su va Dia Li 8",
+        "title": "SGK Lịch sử & Địa lí 8",
+        "subtitle": "Hình minh họa bài học",
+        "category": "SGK lớp 8",
+        "page_context": "Sách giáo khoa Lịch sử và Địa lí lớp 8 — hình minh họa tư liệu lịch sử phục vụ học tập.",
+    },
+]
+
+_PREFERRED_FIGURES = ("figure_page12_0.png", "figure_page14_0.png", "figure_page10_0.png", "figure_page2_0.png")
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def _resolve_sample_image(folder_name: str) -> Path | None:
+    base = DATASET_DIR / folder_name
+    if not base.exists():
+        return None
+    search_dirs = [base / f"{folder_name}_Crop", base]
+    for directory in search_dirs:
+        if not directory.is_dir():
+            continue
+        for pref in _PREFERRED_FIGURES:
+            candidate = directory / pref
+            if candidate.is_file():
+                return candidate
+        files = sorted(
+            p for p in directory.iterdir()
+            if p.is_file() and p.suffix.lower() in _IMAGE_EXTS
+        )
+        if files:
+            return files[0]
+    return None
+
+
+def _build_sample_catalog() -> tuple[list[dict[str, Any]], dict[str, Path]]:
+    samples: list[dict[str, Any]] = []
+    paths: dict[str, Path] = {}
+    for spec in _CURATED_SAMPLE_SPECS:
+        img_path = _resolve_sample_image(spec["folder"])
+        if img_path is None:
+            continue
+        sid = spec["id"]
+        paths[sid] = img_path
+        samples.append({
+            "id": sid,
+            "title": spec["title"],
+            "subtitle": spec["subtitle"],
+            "category": spec["category"],
+            "page_context": spec["page_context"],
+            "image_url": f"/api/samples/{sid}/image?v=2",
+        })
+    return samples, paths
 
 app = FastAPI(
     title="Talking Pictures for the Blind — Vietnamese History Assistive API",
@@ -82,6 +163,21 @@ async def health() -> Dict[str, Any]:
         "use_real_plugins_env": reg.use_real_plugins,
         "active_plugins": reg.active_plugins,
     }
+
+
+@app.get("/api/samples")
+async def list_samples() -> Dict[str, Any]:
+    samples, _ = _build_sample_catalog()
+    return {"samples": samples}
+
+
+@app.get("/api/samples/{sample_id}/image")
+async def get_sample_image(sample_id: str) -> FileResponse:
+    _, paths = _build_sample_catalog()
+    img_path = paths.get(sample_id)
+    if img_path is None or not img_path.is_file():
+        raise HTTPException(status_code=404, detail="Sample image not found.")
+    return FileResponse(str(img_path), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/describe")
