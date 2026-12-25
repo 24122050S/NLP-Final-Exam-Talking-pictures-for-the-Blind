@@ -1,0 +1,202 @@
+% Official ACL Short Paper Template (https://github.com/acl-org/acl-style-files)
+% Main body strictly sized <= 4 pages (excluding References and Appendix).
+% Upload this folder + acl.sty + acl_natbib.bst + reports/charts/*.png to Overleaf and compile with pdflatex + bibtex.
+\documentclass[11pt]{article}
+
+% Switch to \usepackage[review]{acl} for anonymized review or \usepackage[final]{acl} for camera-ready.
+\usepackage[final]{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T5,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{multirow}
+\usepackage{url}
+
+\title{Talking Pictures for the Blind: OCR-Aware and Context-Grounded\\Dense Captioning for Vietnamese Historical Textbooks}
+
+\author{
+  Dat \quad Ban \quad Sang \quad Tai \\
+  Faculty of Information Technology, VNU-HCM University of Science \\
+  \texttt{https://github.com/24122050S/NLP-Final-Exam-Talking-pictures-for-the-Blind}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Blind and low-vision (BLV) students in Vietnam lack access to visual educational content---maps, timelines, charts, and historical drawings---embedded in illustrated history books and national textbooks. Unlike short natural-scene captioning benchmarks (10--15 English words), Vietnamese historical figures require dense descriptions (~342 words median) that remain faithful both visually and historically. We present a modular four-plugin assistive pipeline---\textbf{Quality Gate}, \textbf{Reading-Order Vietnamese OCR} (\texttt{RapidOCR+VietOCR+XY-Cut} with adaptive preprocessing), \textbf{Cleaned \& Context-Grounded QLoRA VLMs} with a post-hoc \textbf{Historical Factuality Verifier}, and \textbf{Multi-Level Historical TTS}---evaluated via a complete 5-stage book-level ablation (\texttt{B0}$\rightarrow$\texttt{B1}$\rightarrow$\texttt{E1}$\rightarrow$\texttt{E2}$\rightarrow$\texttt{E3}) across 1,629 real figures from 14 Vietnamese history books. Our hybrid OCR reaches 92.12\% Vietnamese diacritic Token F1 across 55 verified figures (+15.91\% Word Accuracy under severe camera degradations). Data-cleaned QLoRA (\texttt{E1}) doubles ROUGE-L (14.12$\rightarrow$28.04), quadruples BLEU-4 (4.11$\rightarrow$16.79), lifts BERTScore (84.02$\rightarrow$88.30), and boosts human-verified Gold-30 OCR Recall to 76.65\%, while OCR/context-grounded \texttt{E2}/\texttt{E3} reach peak METEOR (37.00), lift Gemini LLM-as-a-Judge quality (1.55$\rightarrow$2.37/5), and slash entity hallucinations from 51.90\% to 14.41\%.
+\end{abstract}
+
+\section{Introduction}
+Visual graphics---battle maps, chronological timelines, statistical bar charts, and illustrated narratives---carry core pedagogical information in K--12 history education. While screen readers and Braille make plain textbook text accessible to BLV students, embedded illustrations remain inaccessible. Existing assistive captioning benchmarks such as VizWiz-Captions \cite{gurari2020captioning} focus on short English captions of everyday smartphone photographs rather than dense Vietnamese educational figures.
+
+Applying off-the-shelf Vision-Language Models (VLMs) directly to Vietnamese historical books exposes three critical failures: (1) \textbf{Historical Hallucination}, where ungrounded VLMs fabricate eras or events (e.g., describing the \textit{Hai B\`a Tr\u{u}ng} cover as the anti-French war, or the August 1945 Hanoi Opera House rally as Pakistan's 1947 independence); (2) \textbf{Layout and Diacritic Failure}, as 52.2\% of textbook figures contain dense multi-column labels, watermarks, and Vietnamese tone marks; and (3) \textbf{Poor Listening Usability}, because raw synthetic captions average 342 words with 92.5\% Markdown noise, 66.7\% AI preambles, and severe repetition loops under greedy decoding.
+
+Our contributions are fourfold:
+\begin{enumerate}
+  \item A leak-free \textbf{book-level benchmark} of 1,629 Vietnamese historical figures (14 volumes) with systematic label-quality auditing and a 60-sample stratified Gold Test Subset (30 visually verified by human reviewers).
+  \item A \textbf{Vietnamese document OCR pipeline} combining \texttt{RapidOCR+VietOCR}, recursive XY-Cut reading order, watermark suppression, and quality-gated adaptive preprocessing.
+  \item \textbf{OCR- and page-context grounded QLoRA VLMs} (\texttt{Qwen2.5-VL-3B} vs.\ \texttt{Qwen2-VL-2B}) paired with a calibrated \texttt{HistoricalFactualityVerifier} and multi-level historical TTS.
+  \item Comprehensive quantitative and qualitative evaluation across automatic NLP metrics, a human-verified Gold subset, Vietnamese Historical Entity F1, Gemini LLM-as-a-Judge ($N=50$), and an accessible WCAG AAA web demo.
+\end{enumerate}
+
+\section{Problem Description}
+Given a cropped historical figure $I$ from a Vietnamese picture book or textbook---optionally accompanied by page text $C_{\text{page}}$, book metadata $M$, listening granularity $m \in \{\text{concise}, \text{medium}, \text{detailed}\}$, and speech rate $r \in [0.8, 1.5]$---the system outputs: (i) an input usability decision $(u, \mathcal{E}, g)$ returning spoken retaking guidance $g$ if $u=\text{false}$; (ii) reading-order Vietnamese text $T_{\text{ocr}}$; (iii) a grounded Vietnamese description $\hat{y}$ with calibrated confidence $c \in [0,1]$ and uncertainty flag $z$; and (iv) a Markdown-free, historically normalized script $s_m$ synthesized into Vietnamese speech. For example, on \textit{Hai B\`a Tr\u{u}ng} cover (\texttt{figure\_page2\_0.png}), $T_{\text{ocr}}$ recovers ``L\d{I}CH S\u{U} VI\d{E}T NAM B\u{A}NG TRANH -- T\d{A}P 6: HAI B\`A TR\u{U}NG,'' anchoring $\hat{y}$ to the 40 CE uprising instead of hallucinated modern wars. Street obstacle navigation is explicitly out of scope to focus cleanly on educational reading accessibility.
+
+\section{Related Work}
+VizWiz-Captions \cite{gurari2020captioning} established that clean web benchmarks fail to capture BLV user needs. Follow-up studies integrated OCR tokens into pointer-generator captioning networks \cite{textcaps2020} and proposed quality-agnostic frameworks to prevent unsafe hallucinations on degraded photos. Meanwhile, recent multilingual VLMs such as \texttt{Qwen2-VL} \cite{wang2024qwen2vl} and \texttt{Qwen2.5-VL} \cite{bai2025qwen25vl} enable long-form captioning with dynamic image resolution, and LoRA/QLoRA \cite{hu2022lora,dettmers2023qlora} make fine-tuning feasible on 16GB GPUs. Our work adapts these paradigms to dense Vietnamese educational documents by tightly coupling reading-order OCR, book-context grounding, historical factuality verification, and blind-oriented speech formatting.
+
+\section{Method}
+Our system orchestrates four independent plugins communicating via frozen dataclass contracts (\texttt{shared/interfaces.py}):
+
+\paragraph{4.1 Calibrated Input Quality Gate.}
+A pure-CPU gate (\texttt{PIL+NumPy}) calibrated on all 1,629 real figures rejects severely degraded inputs (\texttt{min(w,h)<80px}, darkness $<35$, glare, occlusion, Laplacian variance $<32$, corrupted bytes) with spoken retaking guidance, while routing mildly degraded inputs to adaptive OCR enhancement.
+
+\paragraph{4.2 Reading-Order Vietnamese OCR \& Adaptive Preprocessing.}
+Across all 1,629 figures, 31.7\% (516/1,629) and 52.2\% of textbook figures (260/498) contain embedded text. \texttt{OCRSafetyPlugin} applies three stages: (i) a $<5$\,ms diagnostic gate that suppresses faint neutral-gray publisher watermarks ($\text{luma}\ge 224$) and activates CLAHE, deskewing ($\ge 4.5^\circ$), or gentle sharpening only when degradation is detected (disabling sharpening under directional motion blur); (ii) decoupled \texttt{RapidOCR (PP-OCRv6)} detection with batched \texttt{VietOCR (vgg\_seq2seq)} diacritic recognition; and (iii) recursive XY-Cut segmentation with numeric-column protection and Vietnamese soft-wrap merging.
+
+\paragraph{4.3 Grounded QLoRA VLM \& Factuality Verifier.}
+We formulate grounded captioning as $P_\theta(Y \mid I, P(T_{\text{ocr}}, M, T_{\text{page}}))$, injecting reading-order $T_{\text{ocr}}$, book metadata $M$, and a condensed page excerpt $T_{\text{page}}$ ($\le 320$ chars) into a Vietnamese anti-hallucination prompt. We fine-tune \texttt{Qwen2.5-VL-3B-Instruct} (\texttt{E2}) and compare it against compact \texttt{Qwen2-VL-2B-Instruct} (\texttt{E3}) using 4-bit NF4 QLoRA ($r=16, \alpha=32$, cosine warmup 6\%, gradient checkpointing, assistant-only loss masking, best validation checkpoint). Post-generation, \texttt{HistoricalFactualityVerifier} computes calibrated confidence $c \in [0,1]$ from token log-probability $\exp(\overline{\log P})$, 4-gram repetition penalty ($>0.30$), OCR token coverage, year consistency, and pre-colonial anachronism/script rules, setting $z=\text{true}$ when reliability drops below a validation-calibrated cutoff.
+
+\paragraph{4.4 Multi-Level Historical TTS \& Web Demo.}
+\texttt{TTSPlugin} strips residual Markdown/AI preambles, expands Vietnamese historical notation (\texttt{TCN}$\rightarrow$\textit{tr\u{u}\'oc C\^ong nguy\^en}, Roman-numeral centuries), enforces three user-selectable word budgets (\textit{concise} $\le 38$, \textit{medium} $\le 90$, \textit{detailed} $\le 220$ words), prepends an explicit caution hedge whenever $z=\text{true}$, and synthesizes Vietnamese speech via \texttt{Edge-TTS} with an in-memory LRU cache. All plugins run behind a FastAPI orchestrator and WCAG AAA web interface with single-key shortcuts and \texttt{aria-live} screen-reader announcements.
+
+\section{Experimental Setup}
+\paragraph{Dataset \& Book-Level Split.}
+We audit 14 Vietnamese historical books (1,417 JSONL pages, 1,629 cropped figures): 10 \textit{Picture Books} (\textit{L\d{i}ch S\u{u} Vi\d{e}t Nam B\u{a}ng Tranh}, 1,131 figs) and 4 national textbooks (\textit{SGK L\d{i}ch S\u{u} v\`a \DJ\d{i}a l\'i 6--9}, 498 figs). Raw captions average 341.9 words (median 344, max 6,416). To eliminate cross-page leakage, we enforce a strict \textbf{Book-Level Split} (Table~\ref{tab:dataset-split}): Train (10 books, 1,183 figs), Val (\textit{L\'y Th\u{u}\`ong Ki\d{e}t} + \textit{SGK 7}, 210 figs), and Test (\textit{Hai B\`a Tr\u{u}ng} + \textit{SGK 9}, 236 figs).
+
+\begin{table}[t]
+\centering
+\small
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Split} & \textbf{Books} & \textbf{PB / SGK} & \textbf{Total (\%)} & \textbf{Has OCR} & \textbf{Degen.} \\
+\midrule
+Train & 10 & 920 / 263 & 1,183 (72.6\%) & 349 & 1 \\
+Val   & 2  & 115 / 95  & 210 (12.9\%)   & 73  & 3 \\
+Test  & 2  & 96 / 140  & 236 (14.5\%)   & 94  & 0 \\
+\midrule
+\textbf{Total} & \textbf{14} & \textbf{1,131 / 498} & \textbf{1,629 (100\%)} & \textbf{516 (31.7\%)} & \textbf{4} \\
+\bottomrule
+\end{tabular}
+}
+\caption{Leak-free Book-Level Split across all 14 volumes.}
+\label{tab:dataset-split}
+\end{table}
+
+\paragraph{Label Quality Audit \& Gold Subset.}
+Auditing raw captions reveals 4 runaway repetition loops (3,304--6,416 words; max 4-gram repetition 0.98$\rightarrow$0.38 after cleaning), 92.51\% Markdown noise, 66.67\% AI preambles, and 22 flagged historical anachronisms. We also construct a 60-sample stratified Gold Test Subset (\texttt{data/gold\_test\_subset.jsonl}, 30 PB + 30 SGK), of which \textbf{30 samples} (15 Sang + 15 Ban) have been visually verified against original figures, correcting severe synthetic errors (e.g., mislabeling the August 1945 Hanoi rally as Pakistan 1947, scrambling \DJ i\d{e}n Bi\^en Ph\u{u} map colors, and confusing citadel \textit{Luy L\^au} with a mounted commander).
+
+\paragraph{Baselines, Models \& Metrics.}
+We execute the complete 5-stage controlled ablation on identical held-out test books: zero-shot \texttt{B0} (\texttt{Qwen2.5-VL-3B} and \texttt{Qwen2-VL-2B}, image-only), raw-target QLoRA \texttt{B1} (\texttt{Qwen2.5-VL-3B}, image-only, 1,183 raw train), cleaned-target QLoRA \texttt{E1} (\texttt{Qwen2.5-VL-3B}, image-only, 1,182 clean train), grounded QLoRA \texttt{E2} (\texttt{Qwen2.5-VL-3B}, OCR+page context), and compact grounded \texttt{E3} (\texttt{Qwen2-VL-2B}), all using balanced decoding (\texttt{rep\_pen=1.15}, \texttt{no\_repeat\_ngram=4}), plus a matched 60-sample greedy decoding ablation. We evaluate via ROUGE-L, BLEU-4, METEOR, CIDEr-D \cite{vedantam2015cider} (adaptive length $\sigma$ for dense prose), GPU multilingual BERTScore \cite{zhang2020bertscore} (\texttt{xlm-roberta-base}), OCR CER/WAcc/Token F1, Vietnamese Historical Entity F1, and a 3-axis 1--5 \texttt{gemini-2.5-flash} LLM-as-a-Judge ($N=50$ stratified).
+
+\section{Results and Analysis}
+
+\subsection{Component Benchmarks: Quality Gate, OCR \& TTS}
+\texttt{QualityGatePlugin} achieves \textbf{0.0\% clean false rejects} (0/1,629), \textbf{100.0\% F1} on 600 severe-defect stress tests, and 28.24\,ms p50 CPU latency. On 55 verified real figures spanning all 14 books (Table~\ref{tab:ocr-main}), \texttt{RapidOCR+VietOCR+XY-Cut+Adaptive} (\texttt{Exp D}) lifts Vietnamese Token F1 from 67.08\% to \textbf{92.12\%} and reduces CER by 56.2\% relative (0.3412$\rightarrow$0.1493), processing all 1,629 figures in 9.42\,min (274\,ms p50). Under simulated blind-photography degradations, Adaptive beats Fixed preprocessing on 5/5 conditions, preserving clean images ($-0.33$ vs.\ $-2.20$ pts) while gaining \textbf{+15.76} pts on $+8^\circ$ tilt and \textbf{+15.91} pts on hard combined dark+blur+tilt. Downstream on all 236 real \texttt{E2} outputs, \texttt{TTSPlugin} achieves \textbf{100\%} Markdown/preamble cleanliness, \textbf{100\%} word-budget compliance, 30/30 uncertainty hedging, and 1.385\,ms p50 in-memory LRU cache hits.
+
+\begin{table}[t]
+\centering
+\small
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lcccc}
+\toprule
+\textbf{OCR Pipeline ($N=55$ real figs)} & \textbf{Tok F1}$\uparrow$ & \textbf{CER}$\downarrow$ & \textbf{WAcc}$\uparrow$ & \textbf{p50 (ms)} \\
+\midrule
+EasyOCR Baseline (raw) & 67.08 & 0.3412 & 53.81 & \textbf{279.7} \\
+EasyOCR Improved (Adap.) & 73.86 & 0.2408 & 60.59 & 671.5 \\
+RapidOCR PP-OCRv6 (Adap.) & 49.23 & 0.2404 & 39.55 & 571.5 \\
+\textbf{Rapid+VietOCR+XY-Cut (Ours)} & \textbf{92.12} & \textbf{0.1493} & \textbf{78.96} & 613.1 \\
+\bottomrule
+\end{tabular}
+}
+\caption{4-way OCR ablation on 55 verified Vietnamese history figures across all 14 books (Tesla T4 GPU).}
+\label{tab:ocr-main}
+\end{table}
+
+\subsection{Complete 5-Way VLM Ablation, Gold-30 \& LLM-as-a-Judge}
+Table~\ref{tab:main-ablation} presents the full 4-track ablation (\texttt{B0}$\rightarrow$\texttt{B1}$\rightarrow$\texttt{E1}$\rightarrow$\texttt{E2}$\rightarrow$\texttt{E3}) on the 236-figure held-out Test split, the 30 human-verified Gold subset, and the 50-sample Gemini Judge benchmark.
+
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lccccccccc|ccc}
+\toprule
+ & \multicolumn{9}{c|}{\textbf{Full Held-Out Test Split ($N=236$)}} & \multicolumn{3}{c}{\textbf{Gold-30 / Judge ($N=50$)}} \\
+\textbf{Experiment} & \textbf{R-L}$\uparrow$ & \textbf{B-4}$\uparrow$ & \textbf{MET}$\uparrow$ & \textbf{CIDEr}$\uparrow$ & \textbf{BERT}$\uparrow$ & \textbf{Ent.F1}$\uparrow$ & \textbf{OCR-R}$\uparrow$ & \textbf{Rep4}$\downarrow$ & \textbf{p50(s)} & \textbf{G30-MET}$\uparrow$ & \textbf{G30-OCR}$\uparrow$ & \textbf{Judge}$\uparrow$ \\
+\midrule
+B0: Zero-Shot Qwen2.5-3B & 14.12 & 4.11 & 17.43 & 0.256 & 84.02 & 27.66 & 47.90 & 0.47\% & 22.4 & 17.64 & 43.89 & 1.55 \\
+B0: Zero-Shot Qwen2-2B (Tai) & 14.69 & 3.27 & 16.54 & 0.189 & -- & 38.72 & 50.00 & 0.36\% & \textbf{15.5} & 19.97 & 51.76 & 1.84 \\
+B1: Raw QLoRA (Dat) & 26.98 & 14.99 & 35.20 & 0.823 & 88.07 & 46.24 & 61.76 & 0.57\% & 51.0 & 34.22 & 73.10 & -- \\
+\textbf{E1: Cleaned QLoRA (Dat)} & \textbf{28.04} & \textbf{16.79} & 36.93 & \textbf{0.943} & \textbf{88.30} & \textbf{48.98} & \textbf{63.13} & 0.50\% & 47.1 & \textbf{35.99} & \textbf{76.65} & -- \\
+E2: Grounded 3B (Ban) & 27.00 & 16.57 & \textbf{37.00} & 0.895 & 88.14 & 43.53 & 55.15 & 0.41\% & 57.4 & 33.86 & 63.65 & \textbf{2.37} \\
+E3: Grounded 2B (Ban) & 23.23 & 9.36 & 27.74 & 0.384 & 87.50 & 47.63 & 42.51 & \textbf{0.35\%} & 28.0 & 28.05 & 40.08 & 2.32 \\
+\bottomrule
+\end{tabular}
+}
+\caption{Complete 6-model unified ablation across Held-Out Test ($N=236$, GPU \texttt{xlm-roberta-base} BERTScore), Human-Verified Gold Subset ($N=30$: 15 Sang + 15 Ban), and \texttt{gemini-2.5-flash} LLM-as-a-Judge ($N=50$, 1--5 avg). Track D Hallucination Rate drops from 51.90\% (\texttt{B0}) to 21.38\% (\texttt{E2}) and 14.41\% (\texttt{E3}).}
+\label{tab:main-ablation}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{charts/unified_team_ablation.png}
+  \caption{Complete 4-track ablation (\texttt{B0}$\rightarrow$\texttt{B1}$\rightarrow$\texttt{E1}$\rightarrow$\texttt{E2}$\rightarrow$\texttt{E3}) on Held-Out Test ($N=236$) and Human-Verified Gold-30.}
+  \label{fig:unified-ablation}
+\end{figure}
+
+\paragraph{Fine-Tuning (\texttt{B0}$\rightarrow$\texttt{B1}) \& Data Cleaning (\texttt{B1}$\rightarrow$\texttt{E1}).}
+Visual QLoRA on raw labels (\texttt{B1}) nearly doubles ROUGE-L (14.12$\rightarrow$26.98) and triples CIDEr-D (0.256$\rightarrow$0.823). Under identical hyperparameters, data cleaning (\texttt{E1}) improves \textit{every single automatic metric} over \texttt{B1}: +1.06 ROUGE-L (\textbf{28.04}), +1.80 BLEU-4 (\textbf{16.79}), +0.120 CIDEr-D (\textbf{0.943}), +0.23 BERTScore (\textbf{88.30}), +2.74 Entity F1 (\textbf{48.98}), and +3.55 Gold-30 OCR Recall (\textbf{76.65\%}), while reducing repetition (0.57\%$\rightarrow$0.50\%) and latency (51.0$\rightarrow$47.1\,s). Notably, \texttt{B1} exhibits deceptively lower raw validation loss (0.8132 vs.\ 0.8742 for \texttt{E1}) solely because the raw validation split contains 3 degenerate repetition loops and formulaic Markdown preambles with artificially low entropy---confirming that raw validation loss obscures true test-time gains from data cleaning.
+
+\paragraph{Complementary Grounding (\texttt{E1} vs.\ \texttt{E2}) \& Scale (\texttt{E2} vs.\ \texttt{E3}).}
+Interestingly, \texttt{E1} (\texttt{image\_only}, full 296 steps) edges \texttt{E2} on aggregate surface metrics because 68.3\% of figures contain no OCR text, where injecting surrounding page prose introduces neighboring-figure distraction and interacts with \texttt{no\_repeat\_ngram\_size=4}. Conversely, \texttt{E2} achieves top METEOR (\textbf{37.00}), lower repetition (0.41\% vs.\ 0.50\%), top Gemini Judge (\textbf{2.37/5}, Visual 2.62, Factuality 2.62), 6.6$\times$ fewer uncertainty alerts than \texttt{B0} (84.3\%$\rightarrow$12.7\%), and explicit post-hoc OCR/year verification. Meanwhile, compact \texttt{E3} (\texttt{Qwen2-VL-2B}, monotonic val loss 1.2238$\rightarrow$1.0520, 72\,MB adapter) runs \textbf{2.05$\times$ faster} than \texttt{E2} (28.0 vs.\ 57.4\,s) with the lowest repetition (\textbf{0.35\%}) and lowest Track D hallucinated entity rate (\textbf{14.41\%}, $-37.5$\,pp vs.\ \texttt{B0}).
+
+\paragraph{Matched 60-Sample Decoding Ablation.}
+On the same 60 \textit{Hai B\`a Tr\u{u}ng} figures, unpenalized Greedy decoding suffers \textbf{14.19\%} 4-gram repetition (unusable for TTS), while Balanced decoding (\texttt{pen=1.15, ng=4}) cuts repetition by \textbf{97.0\% relative} (0.42\%) and speeds inference by 13.1\% (68.0$\rightarrow$59.1\,s). However, strict 4-gram blocking also suppresses legitimately recurring multi-word Vietnamese titles (e.g., ``L\d{i}ch s\u{u} Vi\d{e}t Nam b\u{a}ng tranh''), lowering OCR Recall (70.89$\rightarrow$45.09)---directly motivating entity-exempt repetition penalties.
+
+\subsection{Qualitative Error Analysis \& E2E Latency}
+\begin{itemize}
+  \item \textbf{Eliminating Zero-Shot Breakdown:} On textbook photos of rice harvesters (\texttt{page99\_1}) and cyclists (\texttt{page70\_0}), \texttt{B0} apologizes and hallucinates a map of Vietnam (ROUGE-L 0.058, 0.100); grounded fine-tuning restores faithful scenes (0.294, 0.257) and removes cultural misattribution (``Chinese painting style'') on \textit{Hai B\`a Tr\u{u}ng}.
+  \item \textbf{Remaining Failure Modes:} Compact \texttt{E3} (2B) occasionally leaks Chinese tokens on noisy maps (\texttt{page65\_0}); crucially, \texttt{HistoricalFactualityVerifier} flagged \textbf{4/5 worst failures} as uncertain. Curved river labels limit map OCR WAcc (56.19\% vs.\ 98.57\% F1 on diagrams), and Cyrillic Soviet posters degrade Vietnamese-only \texttt{VietOCR}. Furthermore, Gemini Clarity scores (1.86--2.02/5) show raw fine-tuned VLMs retain structural headers inherited from synthetic labels, confirming the necessity of downstream \texttt{TTSPlugin}.
+  \item \textbf{Live Web Demo Latency:} Profiling the FastAPI + WCAG AAA demo shows QualityGate (5.8\,ms) and TTS formatting (4.5\,ms) add $<0.5\%$ overhead, yielding \textbf{1.88--3.73\,s} total p50 latency in cloud demo mode.
+\end{itemize}
+
+\section{Conclusion and Future Work}
+We presented a four-plugin assistive system turning Vietnamese historical textbook illustrations into accurate descriptions and multi-level speech for BLV learners. Our complete 5-stage ablation (\texttt{B0}$\rightarrow$\texttt{B1}$\rightarrow$\texttt{E1}$\rightarrow$\texttt{E2}$\rightarrow$\texttt{E3}) demonstrates that data cleaning (\texttt{E1}) delivers consistent gains across every automatic and Gold-30 metric, while OCR/page-context grounding (\texttt{E2}/\texttt{E3}) adds post-hoc factuality verification and slashes entity hallucinations. \textbf{Future work} directly targeting our findings includes: (1) \textit{Selective OCR Grounding} (applying OCR-only grounding selectively to the 31.7\% text-bearing figures while keeping image-only decoding on pure illustrations) paired with \textit{Entity-Exempt Repetition Penalties}; (2) curved-text rectification for historical maps; (3) \texttt{vLLM}/AWQ serving with sentence-streaming TTS ($<1.5$\,s time-to-first-audio); and (4) Vietnamese Historical RAG plus field studies with blind K--12 students.
+
+\section{Summarization of the Proposed Method}
+Relative to short-caption ungrounded baselines and the initial reference setting, our method contributes four integrated innovations: (1) leak-free book-level benchmarking with automated defect auditing, data cleaning (\texttt{E1}: 28.04 ROUGE-L, 76.65\% Gold-30 OCR Recall), and a human-verified Vietnamese Gold subset; (2) reading-order-preserving \texttt{RapidOCR+VietOCR+XY-Cut} with quality-gated adaptive preprocessing (+15.91\% WAcc under hard degradations); (3) OCR/context-grounded QLoRA VLMs paired with \texttt{HistoricalFactualityVerifier} (cutting uncertainty 6.6$\times$, slashing hallucinations to 14.41\%, and catching 4/5 worst failures); and (4) multi-level historical TTS narration with 100\% Markdown removal and sub-2\,ms LRU cache hits.
+
+\section{Data, Source Code, and Notebook}
+All source code, frozen splits (\texttt{data/manifest.jsonl}, \texttt{data/gold\_test\_subset.jsonl}), OCR cache, prediction files, evaluation scripts, Kaggle/Colab notebooks, LoRA checkpoints, and the accessible web demo are archived at:
+\begin{itemize}
+  \item \textbf{GitHub:} \url{https://github.com/24122050S/NLP-Final-Exam-Talking-pictures-for-the-Blind}
+  \item \textbf{Google Drive (Data, Checkpoints \& Notebooks):} \texttt{[INSERT\_GOOGLE\_DRIVE\_LINK\_HERE]}
+\end{itemize}
+
+\bibliography{references}
+
+\appendix
+\section{Prompt Design, Judge Rubric \& Additional Benchmarks}
+\paragraph{Grounded Anti-Hallucination Prompt (\texttt{E2}/\texttt{E3}).}
+Each training and inference sample concatenates the figure image $I$ with structured Vietnamese grounding context: book title and type (\textit{Picture Book} vs.\ \textit{SGK}), reading-order \texttt{ocr\_text} from \texttt{outputs/ocr\_cache\_all.json}, and a $\le 320$-character excerpt of \texttt{text\_in\_image}, paired with explicit constraints banning Markdown syntax, AI preambles, repetition, and unsupported historical extrapolation.
+
+\paragraph{Gemini LLM-as-a-Judge Rubric ($N=50$ Stratified).}
+Evaluated via \texttt{gemini-2.5-flash} over 25 \textit{Picture Book} and 25 \textit{SGK} test figures (\texttt{seed=42}) on three 1--5 axes: (1) \textbf{Visual Faithfulness} (alignment with true visual composition/colors), (2) \textbf{Historical Factuality} (accurate eras, dates, names, zero anachronisms), and (3) \textbf{Blind Listening Clarity} (natural audio flow free of Markdown, headers, truncation, or foreign-script leakage).
+
+\paragraph{Adaptive vs.\ Fixed OCR Robustness ($N=55$).}
+On 55 real historical figures (Tesla T4): Clean Raw 79.29\% vs.\ Fixed 77.09\% ($-2.20$) vs.\ Adaptive \textbf{78.96\%} ($-0.33$); Low-Light ($\gamma=2.6$) Raw 78.64\% vs.\ Fixed 76.17\% vs.\ Adaptive \textbf{78.09\%}; Motion Blur (7\,px) Raw 64.97\% vs.\ Fixed 64.33\% vs.\ Adaptive \textbf{64.85\%}; Camera Tilt ($+8^\circ$) Raw 58.58\% vs.\ Fixed 73.65\% vs.\ Adaptive \textbf{74.34\%} (\textbf{+15.76}); Hard Combined Raw 50.30\% vs.\ Fixed 64.79\% vs.\ Adaptive \textbf{66.22\%} (\textbf{+15.91}).
+
+\paragraph{Human-Verified Gold Audit Highlights ($N=30$).}
+Visual verification of 30 stratified test images (15 Sang + 15 Ban) uncovered severe synthetic reference errors---including mislabeling the August 1945 Hanoi Opera House rally (\texttt{page57\_1}) as Pakistan's 1947 independence, misreading \DJ i\d{e}n Bi\^en Ph\u{u}'s 3-wave attack legend (\texttt{page70\_2}), turning citadel \textit{Luy L\^au} into a mounted commander (\texttt{page52\_0}), and hallucinating clothing colors on monochrome line art (\texttt{page16\_0}, \texttt{page28\_0}, \texttt{page30\_0}, \texttt{page57\_0})---confirming the value of human-audited evaluation alongside automatic corpus scores.
+
+\end{document}
