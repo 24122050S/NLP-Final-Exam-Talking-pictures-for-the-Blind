@@ -138,6 +138,28 @@ uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
 
 > **Đồng bộ Kaggle `Add Input` & chạy đệ quy trên cả 4 Track (`main`):** Toàn bộ 4 notebook Kaggle (`modules/{dat,ban,sang,tai}/*kaggle*.ipynb`) đều clone trực tiếp từ nhánh **`main`**, tự động nhận diện bộ **`Dataset-History`** (dạng thư mục hoặc `.zip`) trong `/kaggle/input/`, và hỗ trợ **`PREVIOUS = "AUTO"`** — khi nối sang phiên mới chỉ cần bấm **Edit → + Add Input → Your Work → Notebooks → chọn Output của Version trước → Save & Run All** mà không cần sửa đường dẫn.
 
+#### Hướng dẫn chạy chi tiết theo từng Track
+
+1. **Track A — Đạt (`B1` Raw QLoRA vs `E1` Cleaned QLoRA):**
+   - **Trên Kaggle GPU T4:** Mở [modules/dat/kaggle_runner_b1_e1.ipynb](modules/dat/kaggle_runner_b1_e1.ipynb) → chọn **Accelerator: `GPU T4 x2`**, **Internet: `ON`**, **+ Add Input** bộ `Dataset-History` → giữ mặc định `PREVIOUS = "AUTO"`, `RUN_STAGE = "ALL"` (hoặc chọn riêng `"B1"`, `"E1"`, `"EVAL"`) → bấm **Save & Run All**. Checkpoint tự lưu mỗi 15 bước vào `/kaggle/working/dat_outputs/`; nếu chạm giới hạn 12 giờ, bấm **Edit → + Add Input → Your Work → chọn Output Version trước → Save & Run All** để nối tiếp. Đầu ra cuối: `dat_outputs_bundle.zip` (`preds_b1_dat.json`, `preds_e1_dat.json`, biểu đồ `dat_b1_e1_loss.png`, bảng Ablation kèm Gold-60 & BERTScore).
+   - **Trên Google Colab Pro (L4 / A100, nhanh ~3–6×):** Mở [modules/dat/colab_runner_b1_e1.ipynb](modules/dat/colab_runner_b1_e1.ipynb) → chọn GPU L4/A100, đặt `Dataset-History.zip` vào `MyDrive/NLP_CK_Dat/` (hoặc bật `USE_KAGGLEHUB = True`) → **Run All** (~5–7 giờ trọn bộ trên A100, tự lưu trực tiếp vào Drive).
+
+2. **Track B — Bản (`B0` Zero-Shot 3B → `E2` Grounded 3B + Greedy Ablation → `E3` Grounded 2B → Eval & Biểu đồ):**
+   - **Trên Kaggle GPU T4 (1 notebook duy nhất):** Mở [modules/ban/kaggle_runner.ipynb](modules/ban/kaggle_runner.ipynb) → chọn **Accelerator: `GPU T4 x2`**, **Internet: `ON`**, **+ Add Input** bộ `Dataset-History` → giữ `PREVIOUS = "AUTO"`, `RUN_STAGE = "ALL"` → bấm **Save & Run All**.
+   - **Nối phiên đệ quy vượt giới hạn 12h:** Checkpoint huấn luyện (`resume.pt`) tự lưu mỗi 15 bước và suy luận lưu mỗi 15 ảnh vào `/kaggle/working/ban_outputs/`. Sang Version 2/3 chỉ cần bấm **Edit → + Add Input → Your Work → Notebooks → chọn Output của chính notebook ở Version trước → Save & Run All** (không cần sửa code; tự bỏ qua phần đã xong).
+   - **Kiểm chứng nhanh chỉ chấm lại GPU `BERTScore` & 3 biểu đồ (~10–15 phút):** Gắn thêm `ban_outputs_bundle_full.zip` vào Kaggle Input, đặt `RUN_STAGE = "EVAL"` và `REEVALUATE = True` rồi chạy.
+   - **Trên Google Colab:** Dùng [modules/ban/colab_runner.ipynb](modules/ban/colab_runner.ipynb) (đặt `Dataset-History.zip` tại `MyDrive/NLP_CK/`, lưu kết quả về `MyDrive/NLP_CK/ban_outputs/`).
+
+3. **Track C — Sang (`Hybrid OCR Cache` 1.629 ảnh + `55-Fig Ablation` + `Adaptive Robustness` + `TTS` trên `E2`):**
+   - **Trên Kaggle GPU T4 (~15–20 phút trọn bộ):** Mở [modules/sang/kaggle_runner.ipynb](modules/sang/kaggle_runner.ipynb) → chọn **Accelerator: `GPU T4 x2`**, **Internet: `ON`**, **+ Add Input** bộ `Dataset-History` → bấm **Save & Run All**. `PREVIOUS = "AUTO"` tự resume `ocr_cache_all.json` mỗi 50 ảnh; đầu ra cuối là `sang_outputs_bundle.zip` gồm `ocr_cache_all.json` và toàn bộ báo cáo `sang_*`.
+   - **Trên Google Colab:** Mở [modules/sang/colab_runner.ipynb](modules/sang/colab_runner.ipynb) → chọn GPU T4, mount Drive chứa `Dataset-*.zip` → chạy lần lượt các cell để tự sinh `ocr_cache_all.json`, bảng Ablation OCR 4 nhánh & biểu đồ 300-DPI.
+
+4. **Track D — Tài (`B0` Zero-Shot 2B + `Entity F1` & `Gemini LLM-as-a-Judge`):**
+   - **Trên Kaggle GPU T4 (~1,5–2 giờ trọn bộ):** Mở [modules/tai/kaggle_b0_runner.ipynb](modules/tai/kaggle_b0_runner.ipynb) → chọn **Accelerator: `GPU T4 x2`**, **Internet: `ON`**, **+ Add Input** bộ `Dataset-History`. *(Tùy chọn)* Thêm Kaggle Secret `GEMINI_API_KEY` để chấm `LLM-as-a-Judge` thật bằng Gemini (nếu không thêm sẽ tự fallback sang `heuristic`). Bấm **Save & Run All** để xuất `tai_outputs_bundle.zip` (`preds_b0_tai.json`, `tai_judge_eval.*`, biểu đồ `tai_judge_entity_comparison.png`).
+
+5. **Chạy Web Demo Trợ Năng với Đủ 4 Plugin Thật trên GPU (Google Colab T4 1-Click):**
+   - Mở [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab (chọn **Runtime → T4 GPU**), đặt file `ban_outputs_bundle_full.zip` (chứa checkpoint `E2` / `E3`) trong Google Drive → bấm **Run All**. Notebook tự cài môi trường, nạp 4 Plugin thật (`QualityGate` + `RapidOCR/VietOCR` + `E2 QLoRA 4-bit` + `Edge-TTS`), khởi động FastAPI Editorial Studio và mở liên kết truy cập trực tiếp qua Colab `proxyPort(8000)`.
+
 ---
 
 ## 5. Bảng Tóm Tắt Kết Quả Đã Xác Minh (Khớp 100% Báo Cáo ACL & Slide)
