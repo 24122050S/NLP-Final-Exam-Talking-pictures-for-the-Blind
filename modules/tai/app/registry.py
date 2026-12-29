@@ -115,11 +115,18 @@ class PluginRegistry:
         except Exception as exc:
             logger.warning("Falling back to mock QualityGatePlugin: %s", exc)
 
-        # 2. OCRSafetyPlugin (Sang)
+        # 2. OCRSafetyPlugin (Sang) — disable street-obstacle YOLO by default for historical books
         try:
             from modules.sang import ocr_safety_plugin as sang_ocr
 
-            if hasattr(sang_ocr, "analyze_text_and_safety"):
+            enable_spatial = os.getenv("ENABLE_SPATIAL_SAFETY", "false").strip().lower() in {
+                "1", "true", "yes", "on",
+            }
+            if hasattr(sang_ocr, "OCRSafetyPlugin"):
+                inst = sang_ocr.OCRSafetyPlugin(enable_spatial=enable_spatial)
+                self._ocr_fn = inst.analyze_text_and_safety
+                self.active_plugins["ocr_safety"] = "real"
+            elif hasattr(sang_ocr, "analyze_text_and_safety"):
                 self._ocr_fn = sang_ocr.analyze_text_and_safety
                 self.active_plugins["ocr_safety"] = "real"
         except Exception as exc:
@@ -127,7 +134,7 @@ class PluginRegistry:
 
         # 3. CaptionPlugin (Bản). Never silently substitute a base model for a requested adapter.
         adapter = os.getenv("BAN_ADAPTER_PATH", "").strip()
-        options = {}
+        options: Dict[str, Any] = {"decoding_preset": "prompt_exempt"}
         if adapter:
             folder = Path(adapter).expanduser()
             config = json.loads((folder / "adapter_config.json").read_text(encoding="utf-8"))
@@ -135,16 +142,16 @@ class PluginRegistry:
             backbones = {"Qwen/Qwen2.5-VL-3B-Instruct": "qwen25vl", "Qwen/Qwen2-VL-2B-Instruct": "qwen2vl"}
             if model_id not in backbones or not (folder / "adapter_model.safetensors").is_file():
                 raise ValueError("BAN_ADAPTER_PATH must point to a complete E2 or E3 adapter")
-            options = {"backend": backbones[model_id], "adapter_path": str(folder.resolve())}
+            options.update({"backend": backbones[model_id], "adapter_path": str(folder.resolve())})
         try:
             from modules.ban import caption_plugin as ban_mod
 
-            if hasattr(ban_mod, "predict_caption"):
-                self._caption_fn = ban_mod.predict_caption
-                self.active_plugins["caption_vlm"] = "real"
-            elif hasattr(ban_mod, "CaptionPlugin"):
+            if hasattr(ban_mod, "CaptionPlugin"):
                 inst = ban_mod.CaptionPlugin(**options)
                 self._caption_fn = inst.predict_caption
+                self.active_plugins["caption_vlm"] = "real"
+            elif hasattr(ban_mod, "predict_caption"):
+                self._caption_fn = ban_mod.predict_caption
                 self.active_plugins["caption_vlm"] = "real"
         except Exception as exc:
             if adapter:

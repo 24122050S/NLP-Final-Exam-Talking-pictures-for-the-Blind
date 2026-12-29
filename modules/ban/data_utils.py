@@ -403,9 +403,10 @@ def build_grounded_prompt(
         )
 
     rules = (
-        "Yêu cầu bắt buộc: Viết bằng tiếng Việt tự nhiên, KHÔNG dùng ký hiệu Markdown (như **, *, #), "
+        "Yêu cầu bắt buộc: Viết thành đoạn văn xuôi tiếng Việt tự nhiên, trang trọng để đọc thành tiếng, "
+        "KHÔNG dùng ký hiệu Markdown (như **, *, #), KHÔNG chia đề mục liệt kê kiểu 'Trang phục: Vest đen:', "
         "KHÔNG thêm lời mở đầu thừa, KHÔNG lặp lại câu chữ, và TUYỆT ĐỐI KHÔNG tự suy diễn nhân vật, "
-        "triều đại hay sự kiện lịch sử không có căn cứ trong ảnh và ngữ cảnh."
+        "màu sắc, triều đại hay sự kiện lịch sử không có căn cứ trong ảnh và ngữ cảnh."
     )
 
     if grounding_mode == "image_only":

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -210,6 +211,44 @@ def _vintern_build_pixel_values(image: Image.Image, input_size: int = 448, max_n
 
     pixel_values = torch.stack([transform(tile) for tile in tiles])
     return pixel_values
+
+
+_JOINED_BO_WORD_RE = re.compile(r"\b(bộ)(vest|com-?lê|đồ|quân|áo)\b", re.IGNORECASE)
+_NESTED_SECTION_HEADER_RE = re.compile(
+    r"(?:^|(?<=[\.\!\?]\s)|(?<=\n))\s*"
+    r"(?:Trang phục và tư thế|Trang phục|Bố cục|Bối cảnh|Chi tiết|Màu sắc và ánh sáng|Ánh sáng và màu sắc|Đặc điểm nổi bật|Nội dung chính)"
+    r"\s*:\s*(?=[A-ZÀ-Ỹ][^:\.\n]{1,35}:)",
+    re.IGNORECASE,
+)
+_INLINE_LABEL_PREFIX_RE = re.compile(
+    r"(?:^|(?<=[\.\!\?]\s)|(?<=\n))\s*"
+    r"(?:Vest đen|Áo sơ mi trắng|Cà vạt|Khuôn mặt|Ánh sáng|Tư thế|Trang phục|Bối cảnh|Nền|Hậu cảnh|Tiền cảnh)"
+    r"\s*:\s*",
+    re.IGNORECASE,
+)
+
+
+def _is_monochrome_image(image: Image.Image) -> bool:
+    """Return True if an RGB image is effectively grayscale / black-and-white."""
+    small = image.convert("RGB").resize((96, 96), Image.Resampling.BILINEAR)
+    pixels = list(small.getdata())
+    if not pixels:
+        return False
+    spreads = sorted(max(r, g, b) - min(r, g, b) for r, g, b in pixels)
+    p95 = spreads[int(0.95 * (len(spreads) - 1))]
+    mean_spread = sum(spreads) / len(spreads)
+    return mean_spread < 6.0 and p95 < 14
+
+
+def _polish_caption_prose(text: str) -> str:
+    """Fix minor tokenization joins and awkward nested colon-headings for TTS readability."""
+    if not text:
+        return ""
+    s = _JOINED_BO_WORD_RE.sub(r"\1 \2", text)
+    s = _NESTED_SECTION_HEADER_RE.sub("", s)
+    s = _INLINE_LABEL_PREFIX_RE.sub("", s)
+    s = re.sub(r"[ \t]{2,}", " ", s)
+    return s.strip()
 
 
 class CaptionPlugin:
@@ -490,6 +529,7 @@ class CaptionPlugin:
         max_new_tokens = MODE_MAX_NEW_TOKENS.get(mode_key, 280)
         decoding_cfg = DECODING_PRESETS.get(self.decoding_preset, DECODING_PRESETS["balanced"])
 
+        is_mono = _is_monochrome_image(image)
         prompt = build_grounded_prompt(
             grounding_mode=self.grounding_mode,
             detail_mode=mode_key,
@@ -498,6 +538,12 @@ class CaptionPlugin:
             book_title=book_title,
             doc_type=doc_type,
         )
+        if is_mono:
+            prompt += (
+                "\n- Lưu ý ảnh đơn sắc: Đây là ảnh đen trắng (không màu). "
+                "TUYỆT ĐỐI không suy đoán hay bịa màu sắc (như màu xanh, đỏ, vàng, nâu, tím) "
+                "cho trang phục, cà vạt hay đồ vật; chỉ mô tả sắc độ sáng tối, đen trắng, xám."
+            )
 
         self.load_model()
 
@@ -531,6 +577,7 @@ class CaptionPlugin:
             repair_degenerate=True,
             max_words=450,
         )
+        clean_cap = _polish_caption_prose(clean_cap)
 
         report = self.verifier.verify(
             caption=clean_cap,

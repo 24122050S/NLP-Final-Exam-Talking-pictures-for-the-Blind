@@ -165,20 +165,15 @@ uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
 
 Giao diện Web Demo trợ năng (`QualityGate` + `RapidOCR/VietOCR` + `E2/E3 QLoRA 4-bit` + `Edge-TTS`) hỗ trợ 2 cách chạy trực tiếp trên GPU:
 
-#### Cách A — Chạy 1-Click trên Google Colab T4 GPU miễn phí *(Khuyến nghị)*
-1. **Chuẩn bị tệp trên Google Drive:**
-   - Tải hoặc thêm lối tắt (*Add shortcut to Drive*) từ kho tài nguyên của nhóm: https://drive.google.com/drive/folders/1PKl2cRFnwlfmYP2Fj7on5IHkiPWOz4Aa?usp=sharing
-   - Đảm bảo có gói checkpoint `ban_outputs_bundle_full.zip` (hoặc thư mục `e2_qwen25vl_grounded` / `e3_qwen2vl2b_grounded`) trong Google Drive (ví dụ: `MyDrive/TalkingPictures/ban_outputs_bundle_full.zip`).
-   - *(Tùy chọn)* Đặt thêm `Dataset-History.zip` vào `MyDrive/TalkingPictures/` để Cell 2 tự giải nén nhanh **4 ảnh tư liệu lịch sử mẫu** cho nút thử nhanh trên Web *(không bắt buộc — vẫn upload ảnh bất kỳ từ máy tính bình thường)*.
-2. **Mở notebook [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab:**
-   - Vào menu **Runtime → Change runtime type → `T4 GPU` → Save**.
-   - Ở **Cell 2**, chọn mô hình ở ô `MODEL_CHOICE`:
-     - **`E2 (Qwen2.5-VL-3B)`**: chất lượng mô tả & độ bám chữ OCR cao nhất (`METEOR 37.00`).
-     - **`E3 (Qwen2-VL-2B)`**: nhẹ hơn, suy luận nhanh gấp ~2 lần (`72 MB` adapter).
-   - Bấm **Runtime → Run all** (lần đầu cài thư viện & tải trọng số mất ~3–5 phút).
-3. **Mở giao diện Web Live:**
-   - Khi **Cell 5** chạy xong, bấm nút **`Mở Talking Pictures Web Demo (GPU) ↗`** (sử dụng proxy chính chủ `google.colab.kernel.proxyPort(8000)` — ổn định, không bị lỗi DNS `trycloudflare.com` và không cần tài khoản `ngrok`).
-   - Ảnh đầu tiên mất ~30–60 giây để nạp mô hình 4-bit vào VRAM; từ ảnh thứ 2 trở đi chạy nhanh hơn hẳn. Có thể chạy **Cell 6** bất kỳ lúc nào để xem mức VRAM và 40 dòng log server gần nhất.
+#### Cách A — Chạy 1-Click trên Google Colab T4 GPU miễn phí *(Khuyến nghị — KHÔNG cần thao tác Drive)*
+1. Mở [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab (hoặc mở trực tiếp từ GitHub trên Colab).
+2. Chọn **Runtime → Change runtime type → `T4 GPU` → Save**.
+3. *(Tùy chọn)* Ở **Cell 2**, chọn `MODEL_CHOICE`:
+   - **`E2 (Qwen2.5-VL-3B)`** *(mặc định)*: chất lượng mô tả & độ bám chữ OCR cao nhất (`METEOR 37.00`).
+   - **`E3 (Qwen2-VL-2B)`**: nhẹ hơn, suy luận nhanh gấp ~2 lần (`72 MB` adapter).
+4. Bấm **Runtime → Run all**:
+   - **Không cần tải file hay mount Google Drive thủ công** — Cell 2 đã gắn sẵn File ID công khai của `ban_outputs_bundle_full.zip` trên [Google Drive của nhóm](https://drive.google.com/drive/folders/1PKl2cRFnwlfmYP2Fj7on5IHkiPWOz4Aa?usp=sharing) và tự tải + giải nén checkpoint về Colab chỉ trong vài giây.
+5. Khi **Cell 5** chạy xong, bấm nút **`Mở Talking Pictures Web Demo (GPU) ↗`** (dùng proxy chính chủ `google.colab.kernel.proxyPort(8000)` — không lỗi DNS `trycloudflare.com`, không cần `ngrok`). Ảnh đầu tiên mất ~30–60 giây để nạp mô hình 4-bit vào VRAM; từ ảnh thứ 2 trở đi phản hồi nhanh hơn hẳn. *(Chạy **Cell 6** để xem VRAM & 40 dòng log server gần nhất.)*
 
 #### Cách B — Chạy trực tiếp trên máy cá nhân / server có CUDA GPU (≥ 12–16 GB VRAM)
 1. Cài đủ thư viện của cả 4 Track (xem Mục 3) và giải nén checkpoint `E2` (hoặc `E3`) vào `checkpoints/e2_qwen25vl_grounded/` (phải chứa đủ `adapter_config.json` và `adapter_model.safetensors`).
