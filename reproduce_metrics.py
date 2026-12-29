@@ -93,10 +93,11 @@ def verify_unified_ablation(with_bertscore: bool = False) -> Tuple[bool, str]:
             out_dir=tmp_p / "repro_reports",
         )
 
-    print("\n=== Live Recomputed 6-Model Ablation (Test N=236 & Verified Gold-30) ===")
+    n_ver = len(gold_ver30)
+    print(f"\n=== Live Recomputed 6-Model Ablation (Test N=236 & Verified Gold-{n_ver}) ===")
     print(
         f"{'Experiment':34s} | {'R-L':>6s} | {'B-4':>6s} | {'MET':>6s} | "
-        f"{'CIDEr':>6s} | {'EntF1':>6s} | {'OCR-R':>6s} | {'G30-MET':>7s} | {'G30-OCR':>7s}"
+        f"{'CIDEr':>6s} | {'EntF1':>6s} | {'OCR-R':>6s} | {f'G{n_ver}-MET':>7s} | {f'G{n_ver}-OCR':>7s}"
     )
     print("-" * 112)
     for exp_name, payload in res_full["experiments"].items():

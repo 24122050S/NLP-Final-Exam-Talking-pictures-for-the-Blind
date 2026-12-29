@@ -58,7 +58,7 @@ def main() -> None:
         default="full_grounded",
     )
     parser.add_argument("--detail-mode", choices=["fast", "medium", "detail"], default="detail")
-    parser.add_argument("--decoding-preset", choices=["greedy", "balanced", "beam"], default="balanced")
+    parser.add_argument("--decoding-preset", choices=["greedy", "balanced", "prompt_exempt", "beam"], default="balanced")
     parser.add_argument("--uncertainty-threshold", type=float, default=0.62)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--max-samples", type=int, default=None)

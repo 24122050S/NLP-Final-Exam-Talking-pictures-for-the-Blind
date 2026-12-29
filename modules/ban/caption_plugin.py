@@ -63,6 +63,13 @@ DECODING_PRESETS: Dict[str, Dict[str, Any]] = {
         "repetition_penalty": 1.15,
         "no_repeat_ngram_size": 4,
     },
+    "prompt_exempt": {
+        "do_sample": False,
+        "num_beams": 1,
+        "repetition_penalty": 1.15,
+        "no_repeat_ngram_size": 4,
+        "prompt_exempt": True,
+    },
     "beam": {
         "do_sample": False,
         "num_beams": 3,
@@ -72,6 +79,70 @@ DECODING_PRESETS: Dict[str, Dict[str, Any]] = {
         "early_stopping": True,
     },
 }
+
+
+def build_prompt_exempt_logits_processors(
+    prompt_len: int,
+    repetition_penalty: float = 1.15,
+    no_repeat_ngram_size: int = 4,
+):
+    """Build custom HF LogitsProcessors that apply repetition guardrails ONLY to generated tokens.
+
+    Standard Hugging Face `RepetitionPenaltyLogitsProcessor` and `NoRepeatNGramLogitsProcessor`
+    inspect the ENTIRE `input_ids` tensor (prompt + generated). When OCR text is injected into
+    the prompt (`E2`/`E3`), standard guardrails inadvertently forbid the model from copying
+    4-gram historical titles/slogans verbatim from `ocr_text` and penalize OCR entity tokens.
+    These processors slice `input_ids[:, prompt_len:]` so OCR prompt tokens remain 100% exempt
+    while repetition loops inside the generated caption are strictly prevented.
+    """
+    import torch
+    from transformers import LogitsProcessor, LogitsProcessorList
+
+    class GeneratedOnlyRepetitionPenaltyLogitsProcessor(LogitsProcessor):
+        def __init__(self, penalty: float, p_len: int) -> None:
+            if penalty <= 0:
+                raise ValueError(f"penalty must be > 0, got {penalty}")
+            self.penalty = float(penalty)
+            self.prompt_len = int(max(0, p_len))
+
+        def __call__(self, input_ids: "torch.LongTensor", scores: "torch.FloatTensor") -> "torch.FloatTensor":
+            if self.penalty == 1.0 or input_ids.shape[1] <= self.prompt_len:
+                return scores
+            gen_ids = input_ids[:, self.prompt_len :]
+            score = torch.gather(scores, 1, gen_ids)
+            score = torch.where(score < 0, score * self.penalty, score / self.penalty)
+            return scores.scatter(1, gen_ids, score)
+
+    class GeneratedOnlyNoRepeatNGramLogitsProcessor(LogitsProcessor):
+        def __init__(self, ngram_size: int, p_len: int) -> None:
+            self.ngram_size = int(ngram_size)
+            self.prompt_len = int(max(0, p_len))
+
+        def __call__(self, input_ids: "torch.LongTensor", scores: "torch.FloatTensor") -> "torch.FloatTensor":
+            if self.ngram_size <= 0:
+                return scores
+            gen_len = input_ids.shape[1] - self.prompt_len
+            if gen_len < self.ngram_size:
+                return scores
+            n = self.ngram_size
+            batch_size = input_ids.shape[0]
+            for b in range(batch_size):
+                gen_tokens = input_ids[b, self.prompt_len :].tolist()
+                prefix = tuple(gen_tokens[-(n - 1) :]) if n > 1 else ()
+                banned: List[int] = []
+                for idx in range(len(gen_tokens) - n + 1):
+                    if tuple(gen_tokens[idx : idx + n - 1]) == prefix:
+                        banned.append(gen_tokens[idx + n - 1])
+                if banned:
+                    scores[b, banned] = -float("inf")
+            return scores
+
+    procs = LogitsProcessorList()
+    if repetition_penalty and float(repetition_penalty) != 1.0:
+        procs.append(GeneratedOnlyRepetitionPenaltyLogitsProcessor(float(repetition_penalty), prompt_len))
+    if no_repeat_ngram_size and int(no_repeat_ngram_size) > 0:
+        procs.append(GeneratedOnlyNoRepeatNGramLogitsProcessor(int(no_repeat_ngram_size), prompt_len))
+    return procs
 
 
 def decode_image_bytes(image_bytes: bytes) -> Optional[Image.Image]:
@@ -287,7 +358,9 @@ class CaptionPlugin:
         model_device = next(self._model.parameters()).device
         inputs = {k: v.to(model_device) for k, v in inputs.items()}
 
+        prompt_len = inputs["input_ids"].shape[1]
         gen_kwargs = dict(decoding_cfg)
+        use_prompt_exempt = bool(gen_kwargs.pop("prompt_exempt", False))
         gen_kwargs.update(
             {
                 "max_new_tokens": max_new_tokens,
@@ -295,13 +368,20 @@ class CaptionPlugin:
                 "output_scores": True,
             }
         )
-        if gen_kwargs.get("no_repeat_ngram_size", 0) <= 0:
+        if use_prompt_exempt:
+            rep_pen = float(gen_kwargs.pop("repetition_penalty", 1.15))
+            ng_size = int(gen_kwargs.pop("no_repeat_ngram_size", 4))
+            gen_kwargs["logits_processor"] = build_prompt_exempt_logits_processors(
+                prompt_len=prompt_len,
+                repetition_penalty=rep_pen,
+                no_repeat_ngram_size=ng_size,
+            )
+        elif gen_kwargs.get("no_repeat_ngram_size", 0) <= 0:
             gen_kwargs.pop("no_repeat_ngram_size", None)
 
         with torch.inference_mode():
             outputs = self._model.generate(**inputs, **gen_kwargs)
 
-        prompt_len = inputs["input_ids"].shape[1]
         gen_ids = outputs.sequences[0][prompt_len:]
         caption = self._processor.decode(gen_ids, skip_special_tokens=True).strip()
 

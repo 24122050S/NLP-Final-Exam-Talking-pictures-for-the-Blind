@@ -582,27 +582,54 @@ def call_llm_judge(
             "generationConfig": {
                 "temperature": 0.0,
                 "responseMimeType": "application/json",
+                "responseSchema": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "visual_faithfulness": {"type": "INTEGER"},
+                        "historical_factuality": {"type": "INTEGER"},
+                        "blind_listening_clarity": {"type": "INTEGER"},
+                        "rationale": {"type": "STRING"},
+                    },
+                    "required": [
+                        "visual_faithfulness",
+                        "historical_factuality",
+                        "blind_listening_clarity",
+                        "rationale",
+                    ],
+                },
             },
         }
         resp = None
-        for round_idx in range(4):
+        last_parse_err: Optional[Exception] = None
+        for round_idx in range(7):
             for cur_key in ordered:
                 url = (
                     f"https://generativelanguage.googleapis.com/v1beta/models/"
-                    f"{model}:generateContent?key={cur_key}"
+                    f"{model}:generateContent"
                 )
-                resp = requests.post(url, json=payload, timeout=timeout_s)
+                resp = requests.post(
+                    url,
+                    headers={"x-goog-api-key": cur_key},
+                    json=payload,
+                    timeout=timeout_s,
+                )
                 if resp.status_code == 200:
-                    break
+                    try:
+                        body = resp.json()
+                        raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+                        return _extract_json_block(raw_text)
+                    except (KeyError, IndexError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                        last_parse_err = exc
+                        continue
                 if resp.status_code in {429, 403, 500, 502, 503, 504}:
                     continue
                 resp.raise_for_status()
-            if resp is not None and resp.status_code == 200:
-                break
-            if round_idx < 3:
-                wait_s = 12.0 * (round_idx + 1)
-                print(f"[judge_eval] All {len(ordered)} key(s) rate-limited, sleeping {wait_s:.0f}s...", flush=True)
+            if round_idx < 6:
+                wait_s = min(30.0, 10.0 * (round_idx + 1))
+                print(f"[judge_eval] All {len(ordered)} key(s) rate-limited/5xx/parse-retry, sleeping {wait_s:.0f}s...", flush=True)
                 time.sleep(wait_s)
+        if last_parse_err is not None:
+            raise last_parse_err
         assert resp is not None
         resp.raise_for_status()
         body = resp.json()
@@ -700,7 +727,7 @@ def evaluate_predictions(
     if not pred_files:
         raise ValueError("No prediction files provided to judge_eval.py.")
 
-    default_model = "gemini-2.5-flash" if backend == "gemini" else (
+    default_model = "gemini-3.5-flash-lite" if backend == "gemini" else (
         "gpt-4o-mini" if backend == "openai" else "heuristic-v1"
     )
     judge_model = model or default_model

@@ -1,0 +1,412 @@
+{
+  "routing_counts": {
+    "routed_to_e2_has_text": 94,
+    "routed_to_e1_no_text": 142
+  },
+  "e4_selective_summary": {
+    "overall_236": {
+      "count": 236,
+      "rouge_l": 27.55,
+      "bleu_1": 44.85,
+      "bleu_2": 30.95,
+      "bleu_4": 16.12,
+      "meteor": 36.65,
+      "cider": 0.8608,
+      "bertscore_f1": null,
+      "entity_f1": 45.57,
+      "ocr_recall": 55.15,
+      "rep_4g_pct": 0.39,
+      "avg_words": 272.5,
+      "uncertain_pct": 13.98,
+      "latency_mean_ms": 49286.8,
+      "latency_p50_ms": 49269.3
+    },
+    "gold_60": {
+      "count": 60,
+      "rouge_l": 19.02,
+      "bleu_1": 27.72,
+      "bleu_2": 16.1,
+      "bleu_4": 6.52,
+      "meteor": 33.7,
+      "cider": 0.1286,
+      "bertscore_f1": null,
+      "entity_f1": 45.82,
+      "ocr_recall": 64.67,
+      "rep_4g_pct": 0.39,
+      "avg_words": 278.2,
+      "uncertain_pct": 11.67,
+      "latency_mean_ms": 52018.2,
+      "latency_p50_ms": 52000.8
+    },
+    "judge_50": {
+      "n": 50,
+      "visual": 2.84,
+      "factuality": 2.86,
+      "clarity": 2.1,
+      "overall": 2.6,
+      "track_d_entity_f1": 63.11,
+      "track_d_halluc_rate": 20.32
+    }
+  },
+  "judge_summary_all": {
+    "B0_Qwen25_3B": {
+      "n": 50,
+      "visual": 1.6,
+      "factuality": 1.76,
+      "clarity": 1.48,
+      "overall": 1.61
+    },
+    "B0_Qwen2_2B_Tai": {
+      "n": 50,
+      "visual": 1.58,
+      "factuality": 1.78,
+      "clarity": 2.22,
+      "overall": 1.86
+    },
+    "B1_Raw_Dat": {
+      "n": 50,
+      "visual": 2.54,
+      "factuality": 2.76,
+      "clarity": 2.02,
+      "overall": 2.44
+    },
+    "E1_Clean_Dat": {
+      "n": 50,
+      "visual": 2.7,
+      "factuality": 2.78,
+      "clarity": 2.16,
+      "overall": 2.55
+    },
+    "E2_Grounded_Ban": {
+      "n": 50,
+      "visual": 2.82,
+      "factuality": 2.86,
+      "clarity": 2.02,
+      "overall": 2.57
+    },
+    "E3_Grounded2B_Ban": {
+      "n": 50,
+      "visual": 2.54,
+      "factuality": 2.72,
+      "clarity": 2.18,
+      "overall": 2.48
+    },
+    "E4_Selective": {
+      "n": 50,
+      "visual": 2.84,
+      "factuality": 2.86,
+      "clarity": 2.1,
+      "overall": 2.6,
+      "track_d_entity_f1": 63.11,
+      "track_d_halluc_rate": 20.32
+    }
+  },
+  "paired_bootstrap_B1000": [
+    {
+      "comparison": "QLoRA Fine-Tuning (B0 -> B1)",
+      "exp_a": "B0_Qwen25_3B",
+      "exp_b": "B1_Raw_Dat",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 14.1219,
+          "mean_b": 26.9778,
+          "delta": 12.8558,
+          "ci_95_low": 11.9729,
+          "ci_95_high": 13.795,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 17.4287,
+          "mean_b": 35.2006,
+          "delta": 17.7719,
+          "ci_95_low": 16.5464,
+          "ci_95_high": 19.0271,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 27.6628,
+          "mean_b": 46.2371,
+          "delta": 18.5742,
+          "ci_95_low": 11.8627,
+          "ci_95_high": 25.536,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 1.613,
+          "mean_b": 2.4398,
+          "delta": 0.8268,
+          "ci_95_low": 0.56,
+          "ci_95_high": 1.1068,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        }
+      }
+    },
+    {
+      "comparison": "Data Cleaning (B1 -> E1)",
+      "exp_a": "B1_Raw_Dat",
+      "exp_b": "E1_Clean_Dat",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 26.9778,
+          "mean_b": 28.0399,
+          "delta": 1.0621,
+          "ci_95_low": 0.393,
+          "ci_95_high": 1.6858,
+          "p_value": 0.004,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 35.2006,
+          "mean_b": 36.9315,
+          "delta": 1.7308,
+          "ci_95_low": 0.9379,
+          "ci_95_high": 2.5422,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 46.2371,
+          "mean_b": 48.9806,
+          "delta": 2.7435,
+          "ci_95_low": -3.1414,
+          "ci_95_high": 8.6956,
+          "p_value": 0.356,
+          "significant_05": false,
+          "significant_01": false
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 2.4398,
+          "mean_b": 2.5466,
+          "delta": 0.1068,
+          "ci_95_low": -0.1328,
+          "ci_95_high": 0.3402,
+          "p_value": 0.436,
+          "significant_05": false,
+          "significant_01": false
+        }
+      }
+    },
+    {
+      "comparison": "Grounded QLoRA (B0 -> E2)",
+      "exp_a": "B0_Qwen25_3B",
+      "exp_b": "E2_Grounded_Ban",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 14.1219,
+          "mean_b": 27.0029,
+          "delta": 12.881,
+          "ci_95_low": 11.9621,
+          "ci_95_high": 13.8222,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 17.4287,
+          "mean_b": 36.9999,
+          "delta": 19.5712,
+          "ci_95_low": 18.2512,
+          "ci_95_high": 20.8863,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 27.6628,
+          "mean_b": 43.5344,
+          "delta": 15.8715,
+          "ci_95_low": 8.4533,
+          "ci_95_high": 23.4995,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 1.613,
+          "mean_b": 2.5666,
+          "delta": 0.9536,
+          "ci_95_low": 0.7596,
+          "ci_95_high": 1.174,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        }
+      }
+    },
+    {
+      "comparison": "Selective Routing vs E2 (E2 -> E4-Sel)",
+      "exp_a": "E2_Grounded_Ban",
+      "exp_b": "E4_Selective",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 27.0029,
+          "mean_b": 27.5464,
+          "delta": 0.5435,
+          "ci_95_low": 0.0189,
+          "ci_95_high": 1.0043,
+          "p_value": 0.038,
+          "significant_05": true,
+          "significant_01": false
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 36.9999,
+          "mean_b": 36.6493,
+          "delta": -0.3506,
+          "ci_95_low": -0.9538,
+          "ci_95_high": 0.2555,
+          "p_value": 0.258,
+          "significant_05": false,
+          "significant_01": false
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 43.5344,
+          "mean_b": 45.5717,
+          "delta": 2.0373,
+          "ci_95_low": -2.843,
+          "ci_95_high": 7.2209,
+          "p_value": 0.422,
+          "significant_05": false,
+          "significant_01": false
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 2.5666,
+          "mean_b": 2.6,
+          "delta": 0.0334,
+          "ci_95_low": -0.0872,
+          "ci_95_high": 0.1602,
+          "p_value": 0.606,
+          "significant_05": false,
+          "significant_01": false
+        }
+      }
+    },
+    {
+      "comparison": "Selective Routing vs E1 (E1 -> E4-Sel)",
+      "exp_a": "E1_Clean_Dat",
+      "exp_b": "E4_Selective",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 28.0399,
+          "mean_b": 27.5464,
+          "delta": -0.4935,
+          "ci_95_low": -0.9677,
+          "ci_95_high": -0.0323,
+          "p_value": 0.038,
+          "significant_05": true,
+          "significant_01": false
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 36.9315,
+          "mean_b": 36.6493,
+          "delta": -0.2822,
+          "ci_95_low": -0.9433,
+          "ci_95_high": 0.3858,
+          "p_value": 0.416,
+          "significant_05": false,
+          "significant_01": false
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 48.9806,
+          "mean_b": 45.5717,
+          "delta": -3.4089,
+          "ci_95_low": -6.7582,
+          "ci_95_high": -0.1023,
+          "p_value": 0.04,
+          "significant_05": true,
+          "significant_01": false
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 2.5466,
+          "mean_b": 2.6,
+          "delta": 0.0534,
+          "ci_95_low": -0.0864,
+          "ci_95_high": 0.2004,
+          "p_value": 0.45,
+          "significant_05": false,
+          "significant_01": false
+        }
+      }
+    },
+    {
+      "comparison": "Full Pipeline vs Zero-Shot (B0 -> E4-Sel)",
+      "exp_a": "B0_Qwen25_3B",
+      "exp_b": "E4_Selective",
+      "metrics": {
+        "rouge_l": {
+          "n": 236,
+          "mean_a": 14.1219,
+          "mean_b": 27.5464,
+          "delta": 13.4244,
+          "ci_95_low": 12.4734,
+          "ci_95_high": 14.3856,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "meteor": {
+          "n": 236,
+          "mean_a": 17.4287,
+          "mean_b": 36.6493,
+          "delta": 19.2206,
+          "ci_95_low": 17.8675,
+          "ci_95_high": 20.665,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "entity_f1": {
+          "n": 236,
+          "mean_a": 27.6628,
+          "mean_b": 45.5717,
+          "delta": 17.9088,
+          "ci_95_low": 11.0698,
+          "ci_95_high": 25.284,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        },
+        "gemini_judge": {
+          "n": 50,
+          "mean_a": 1.613,
+          "mean_b": 2.6,
+          "delta": 0.987,
+          "ci_95_low": 0.8002,
+          "ci_95_high": 1.1936,
+          "p_value": 0.0,
+          "significant_05": true,
+          "significant_01": true
+        }
+      }
+    }
+  ]
+}

@@ -38,7 +38,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from modules.ban.caption_plugin import CaptionPlugin
+from modules.ban.caption_plugin import (
+    CaptionPlugin,
+    build_prompt_exempt_logits_processors,
+)
 from modules.ban.data_utils import (
     DEFAULT_DATASET_DIR,
     DEFAULT_FALLBACK_MANIFEST,
@@ -165,6 +168,44 @@ def run_all_checks(check_gpu_preds: bool = False) -> Tuple[int, int]:
         0.50 <= cal["best_threshold"] <= 0.80 and cal["f1"] >= 0.99,
         str(cal),
     ))
+
+    # 4b. Prompt-Exempt Decoding Guardrails unit test (proving OCR prompt 4-grams are NOT blocked)
+    try:
+        import torch
+        from transformers import NoRepeatNGramLogitsProcessor
+
+        # Prompt ends with an OCR 4-gram [10, 11, 12, 13]; generated tokens start with [10, 11, 12]
+        prompt_tokens = [1, 2, 10, 11, 12, 13, 99]
+        prompt_len = len(prompt_tokens)
+        seq_first_copy = torch.tensor([prompt_tokens + [10, 11, 12]], dtype=torch.long)
+        base_scores = torch.full((1, 120), 2.0, dtype=torch.float32)
+
+        hf_std = NoRepeatNGramLogitsProcessor(4)
+        std_out = hf_std(seq_first_copy, base_scores.clone())
+        std_blocked_ocr = bool(torch.isinf(std_out[0, 13]) and std_out[0, 13] < 0)
+
+        exempt_procs = build_prompt_exempt_logits_processors(
+            prompt_len=prompt_len, repetition_penalty=1.15, no_repeat_ngram_size=4
+        )
+        ex_first = exempt_procs(seq_first_copy, base_scores.clone())
+        first_copy_allowed = bool(torch.isfinite(ex_first[0, 13]) and abs(float(ex_first[0, 13]) - 2.0) < 1e-4)
+        gen_tok_penalized = bool(float(ex_first[0, 10]) < 2.0)
+        prompt_only_unpenalized = bool(abs(float(ex_first[0, 2]) - 2.0) < 1e-4)
+
+        # Second repetition INSIDE generated span must STILL be blocked (-inf)
+        seq_second_rep = torch.tensor([prompt_tokens + [10, 11, 12, 13, 55, 10, 11, 12]], dtype=torch.long)
+        ex_second = exempt_procs(seq_second_rep, base_scores.clone())
+        second_rep_blocked = bool(torch.isinf(ex_second[0, 13]) and ex_second[0, 13] < 0)
+
+        pe_ok = std_blocked_ocr and first_copy_allowed and gen_tok_penalized and prompt_only_unpenalized and second_rep_blocked
+        checks.append((
+            "Prompt-Exempt LogitsProcessor exempts OCR prompt & blocks generated loops",
+            pe_ok,
+            f"hf_std_blocked_ocr={std_blocked_ocr}, first_copy_allowed={first_copy_allowed}, "
+            f"prompt_unpenalized={prompt_only_unpenalized}, second_rep_blocked={second_rep_blocked}",
+        ))
+    except Exception as exc:
+        checks.append(("Prompt-Exempt LogitsProcessor unit test", False, f"err={exc}"))
 
     # 5. CaptionPlugin contract check (mock backend on real image + invalid bytes)
     plugin = CaptionPlugin(backend="mock", grounding_mode="full_grounded")

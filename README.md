@@ -19,7 +19,7 @@ Lệnh duy nhất này tự động chạy lại và kiểm chứng trực tiế
 2. **Track B (Bản):** `modules/ban/self_test.py --check-gpu-preds` (**15/15 PASS** — xác minh bộ lọc ảo giác lịch sử `HistoricalFactualityVerifier`, `CaptionPlugin`, `evaluator.py`, `preds_e2_ban.json` & `preds_e3_ban.json`).
 3. **Track C (Sang):** `modules/sang/eval_tts_on_e2.py --skip-tts-network` (chạy lại benchmark `TTSPlugin` trực tiếp trên 236 đầu ra thật của `E2`: `100%` sạch Markdown/preamble, `100%` tuân thủ ngân sách từ 3 mức, `30/30` cảnh báo `is_uncertain`, LRU cache `< 2 ms`).
 4. **Track D (Tài):** `modules/tai/self_test.py` (xác minh `PluginRegistry`, FastAPI + Web Demo WCAG AAA, `judge_eval.py`, và E2E latency benchmark).
-5. **Tái tính toán & đối chiếu bảng Ablation 6 mô hình (`B0`, `B0-Tai`, `B1`, `E1`, `E2`, `E3`):** Chấm lại toàn bộ `outputs/preds_*.json` trên `Test N=236` và tập `Gold-30` xác minh tay (Sang 15 + Bản 15), đối chiếu sai số `≤ 0.02` với `reports/unified_team_ablation.json`.
+5. **Tái tính toán & đối chiếu bảng Ablation 6 mô hình (`B0`, `B0-Tai`, `B1`, `E1`, `E2`, `E3`):** Chấm lại toàn bộ `outputs/preds_*.json` trên `Test N=236` và tập `Gold-60` xác minh tay (đủ 4 thành viên × 15 mẫu), đối chiếu sai số `≤ 0.02` với `reports/unified_team_ablation.json`.
 
 *(Nếu muốn kiểm tra nhanh trong ~30 giây không chấm lại 236 mẫu: `python reproduce_metrics.py --quick`; nếu máy có CUDA GPU muốn tính lại cả `BERTScore`: `python reproduce_metrics.py --with-bertscore`.)*
 
@@ -41,7 +41,7 @@ Lệnh duy nhất này tự động chạy lại và kiểm chứng trực tiế
 ├── Dataset/                            # 14 cuốn sách (1.417 trang, 1.629 ảnh PNG; nằm trong gói Drive nộp bài)
 ├── data/
 │   ├── manifest.jsonl                  # Book-level split cố định: Train=1.183 | Val=210 | Test=236 (0 rò rỉ sách)
-│   └── gold_test_subset.jsonl          # 60 mẫu Test phân tầng (30/60 đã xác minh trực quan: Sang 15 + Bản 15)
+│   └── gold_test_subset.jsonl          # 60 mẫu Test phân tầng (60/60 đã xác minh trực quan: Đạt/Bản/Sang/Tài × 15)
 ├── shared/
 │   └── interfaces.py                   # 4 dataclass dùng chung: QualityOutput, CaptionOutput, OCRSafetyOutput, SpeechOutput
 ├── modules/
@@ -59,7 +59,7 @@ Lệnh duy nhất này tự động chạy lại và kiểm chứng trực tiế
 │   ├── preds_e2_greedy_ablation.json   # Decoding ablation Greedy vs Balanced (N=60)
 │   └── preds_e3_ban.json               # E3 Grounded QLoRA Qwen2-VL-2B (Bản, N=236)
 ├── reports/
-│   ├── unified_team_ablation.md/.json  # Bảng tổng hợp 6 mô hình (Test-236 + Gold-30 + Gold-60)
+│   ├── unified_team_ablation.md/.json  # Bảng tổng hợp 6 mô hình (Test-236 + Gold-60 xác minh tay)
 │   ├── final_seminar_20_slides.md      # Bộ Slide Seminar hoàn chỉnh đúng 20 slide
 │   ├── acl_short_paper/                # Mã nguồn LaTeX ACL Short Paper (main.tex, references.bib, README.md)
 │   ├── charts/                         # Toàn bộ biểu đồ 300-DPI chuẩn báo cáo
@@ -115,6 +115,9 @@ python modules/ban/evaluator.py --all-preds outputs/preds_*.json --manifest data
 # 3. Track C — Chạy lại benchmark TTSPlugin trên 236 đầu ra thật của E2
 python modules/sang/eval_tts_on_e2.py --skip-tts-network
 
+# 3b. Cải tiến E4-Selective (OCR-Gated Routing) & Paired Bootstrap Significance (B=1.000)
+python modules/ban/selective_routing_and_stats.py
+
 # 4. Track D — Chấm Historical Entity F1 & Judge (offline: heuristic | API: gemini)
 python -m modules.tai.judge_eval --manifest data/manifest.jsonl --all-preds outputs/preds_*.json --backend heuristic --judge-samples 50 --output-dir reports
 
@@ -137,17 +140,22 @@ uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
 
 ## 5. Bảng Tóm Tắt Kết Quả Đã Xác Minh (Khớp 100% Báo Cáo ACL & Slide)
 
-### 5.1. VLM Dense Captioning — Ablation 6 Mô Hình (`Test N=236` & `Gold-30` Xác Minh Tay)
+### 5.1. VLM Dense Captioning — Ablation 6 Mô Hình (`Test N=236` & `Gold-60` Xác Minh Tay)
 Chi tiết: [reports/unified_team_ablation.md](reports/unified_team_ablation.md), [reports/dat_ablation_5way.md](reports/dat_ablation_5way.md), [reports/tai_judge_eval.md](reports/tai_judge_eval.md).
 
-| Thực nghiệm | ROUGE-L (236) | BLEU-4 (236) | METEOR (236) | CIDEr-D (236) | BERTScore (236) | Ent. F1 (236) | METEOR (Gold-30) | OCR Rec (Gold-30) | Judge (1–5) | p50 (s) |
+| Thực nghiệm | ROUGE-L (236) | BLEU-4 (236) | METEOR (236) | CIDEr-D (236) | BERTScore (236) | Ent. F1 (236) | METEOR (Gold-60) | OCR Rec (Gold-60) | Judge (1–5) | p50 (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `B0`: Zero-Shot `Qwen2.5-VL-3B` | 14.12 | 4.11 | 17.43 | 0.256 | 84.02 | 27.66 | 17.64 | 43.89 | 1.55 | 22.4 |
-| `B0`: Zero-Shot `Qwen2-VL-2B` (Tài) | 14.69 | 3.27 | 16.54 | 0.189 | — | 38.72 | 19.97 | 51.76 | 1.84 | **15.5** |
-| `B1`: Raw QLoRA (Đạt) | 26.98 | 14.99 | 35.20 | 0.823 | 88.07 | 46.24 | 34.22 | 73.10 | — | 51.0 |
-| **`E1`: Cleaned QLoRA (Đạt)** | **28.04** | **16.79** | 36.93 | **0.943** | **88.30** | **48.98** | **35.99** | **76.65** | — | 47.1 |
-| **`E2`: Grounded 3B (Bản)** | 27.00 | 16.57 | **37.00** | 0.895 | 88.14 | 43.53 | 33.86 | 63.65 | **2.37** | 57.4 |
-| `E3`: Grounded 2B (Bản) | 23.23 | 9.36 | 27.74 | 0.384 | 87.50 | 47.63 | 28.05 | 40.08 | 2.32 | 28.0 |
+| `B0`: Zero-Shot `Qwen2.5-VL-3B` | 14.12 | 4.11 | 17.43 | 0.256 | 84.02 | 27.66 | 19.11 | 53.77 | 1.61 | 22.4 |
+| `B0`: Zero-Shot `Qwen2-VL-2B` (Tài) | 14.69 | 3.27 | 16.54 | 0.189 | 84.72 | 38.72 | 19.38 | 64.77 | 1.86 | **15.5** |
+| `B1`: Raw QLoRA (Đạt) | 26.98 | 14.99 | 35.20 | 0.823 | 88.07 | 46.24 | 33.95 | **74.16** | 2.44 | 51.0 |
+| **`E1`: Cleaned QLoRA (Đạt)** | **28.04** | **16.79** | 36.93 | **0.943** | **88.30** | **48.98** | **34.83** | 72.51 | 2.55 | 47.1 |
+| **`E2`: Grounded 3B (Bản)** | 27.00 | 16.57 | **37.00** | 0.895 | 88.14 | 43.53 | 33.59 | 64.67 | **2.57** | 57.4 |
+| `E3`: Grounded 2B (Bản) | 23.23 | 9.36 | 27.74 | 0.384 | 87.50 | 47.63 | 27.71 | 53.36 | 2.48 | 28.0 |
+| **`E4-Selective`: OCR-Gated (E1+E2)** | 27.55 | 16.12 | 36.65 | 0.861 | — | 45.57 | 33.70 | 64.67 | **2.60** | 51.2 |
+
+> **Cải tiến thuật toán & Kiểm định thống kê ([reports/ablation_significance_and_selective.md](reports/ablation_significance_and_selective.md)):**
+> - **Prompt-Exempt Decoding Guardrails (`modules/ban/caption_plugin.py`):** Custom `GeneratedOnly` `LogitsProcessor` (`--decoding-preset prompt_exempt`) miễn trừ hoàn toàn token `ocr_text` trong prompt khỏi `no_repeat_ngram_size=4` và `repetition_penalty=1.15` (chỉ chặn lặp trong phần sinh ra; verified 16/16 unit test).
+> - **Paired Bootstrap (`B=1.000`):** Xác nhận các bước nhảy `B0→B1/E2/E4` (`p<0.001`), `B1→E1` (`ROUGE-L p=0.004`, `METEOR p<0.001`), và `E2→E4-Selective` (`ROUGE-L +0.54`, `p=0.038`) đều có ý nghĩa thống kê.
 
 ### 5.2. Các Thành Phần Bổ Trợ (`QualityGate`, `OCR`, `TTS`, `Web Demo`)
 - **QualityGatePlugin (Đạt, CPU):** Clean False Reject (`N=1.629`): **`0.0%`** · Hard-Defect F1 (`N=600`): **`100.0%`** · Latency p50: **`28.24 ms`**.

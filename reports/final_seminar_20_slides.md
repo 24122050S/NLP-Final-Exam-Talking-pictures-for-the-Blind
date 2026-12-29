@@ -51,7 +51,7 @@
 ## SLIDE 5 — Đối Chiếu Với Tài Liệu Tham Khảo & Đóng Góp Của Nhóm *(Bản)*
 - **Kế thừa từ tài liệu tham khảo nền:** Bài toán *Talking Pictures for the Blind*, chuẩn VizWiz-Captions (Gurari et al., 2020), tích hợp OCR (2021) và kiểm soát chất lượng ảnh đầu vào (2023) *(+ paper gốc cột Notes)*.
 - **4 điểm mới có cơ sở của nhóm:**
-  1. **Dữ liệu Việt Nam & Book-Level Split:** Chuẩn hóa 1.629 hình từ 14 cuốn sách/SGK Lịch sử VN, kiểm định lỗi nhãn gốc và xây tập **Gold Test 60 mẫu** (`30/60` đã xác minh trực quan bằng mắt).
+  1. **Dữ liệu Việt Nam & Book-Level Split:** Chuẩn hóa 1.629 hình từ 14 cuốn sách/SGK Lịch sử VN, kiểm định lỗi nhãn gốc và xây tập **Gold Test 60 mẫu** (**`60/60` đã xác minh trực quan bằng mắt**).
   2. **Hybrid Vietnamese Document OCR (`RapidOCR + VietOCR + Recursive XY-Cut + Adaptive Preprocessing`):** Tăng Token F1 tiếng Việt lên **`92,12%`** và xuất kho `ocr_cache_all.json` cho toàn bộ 1.629 ảnh.
   3. **OCR & Page-Context Grounded QLoRA VLM (`E2`/`E3`) + `HistoricalFactualityVerifier`:** Gần gấp đôi ROUGE-L, gấp 4 lần BLEU-4 và giảm mạnh tỷ lệ ảo giác thực thể.
   4. **Multi-Level Historical TTS + WCAG AAA Web Demo:** Chuẩn hóa thuật ngữ lịch sử, kiểm soát độ dài 3 mức độ (`100%` đạt chuẩn trên 236 đầu ra `E2`).
@@ -89,8 +89,8 @@
   1. **Lặp vô tận (`Degenerate`):** **4 mẫu `figure_detail`** dài **3.304–6.416 từ** (`max rep-4g = 0,98`) → lọc bỏ giúp kéo `max rep-4g` xuống `0,38`, độ dài sạch TB `311,6` từ.
   2. **Nhiễu Markdown (`**`, `*`, `#`, bullet):** **`1.507/1.629` (`92,51%`)** gây rác khi đọc TTS.
   3. **Lời mở đầu kiểu AI:** **`1.086/1.629` (`66,67%`)** (*"Dưới đây là..."*).
-  4. **Ảo giác lịch sử / sai nội dung:** **22 mẫu** bị gắn cờ tự động; khi kiểm định bằng mắt 30 mẫu Gold (Sang 15 + Bản 15) còn phát hiện thêm nhiều lỗi cực nặng (VD: ảnh Cách mạng tháng Tám tại Nhà hát Lớn Hà Nội bị ghi *"độc lập Pakistan 1947"*, *thành Luy Lâu* bị ghi thành *"thủ lĩnh cưỡi ngựa"*, sai toàn bộ màu 3 đợt tiến công Điện Biên Phủ).
-- **Tập chuẩn `data/gold_test_subset.jsonl`:** 60 mẫu phân tầng (`30 PB + 30 SGK`), hiện đã hoàn tất kiểm định trực quan **`30/60` mẫu** (Sang 15 + Bản 15).
+  4. **Ảo giác lịch sử / sai nội dung:** **22 mẫu** bị gắn cờ tự động; khi kiểm định trực quan toàn bộ **60/60 mẫu Gold** (Đạt 15 + Bản 15 + Sang 15 + Tài 15) còn phát hiện thêm nhiều lỗi cực nặng (VD: lược đồ *Việt Bắc 1947* bị bịa thành *"chiến dịch Bình Lộc 1950 của Việt Minh và Liên Xô"*, *Quốc huy Việt Nam* bị gọi bông lúa thành *"cây tre"*, ảnh Cách mạng tháng Tám tại Nhà hát Lớn Hà Nội bị ghi *"độc lập Pakistan 1947"*, chữ Hán tranh *Hai Bà Trưng* bị dịch ngược thành *"đầu hàng nhà Hán"*).
+- **Tập chuẩn `data/gold_test_subset.jsonl`:** 60 mẫu phân tầng (`30 PB + 30 SGK`), đã hoàn tất kiểm định trực quan **`60/60` mẫu** (mỗi thành viên 15 mẫu).
 
 ---
 
@@ -118,7 +118,9 @@
 | `Greedy` (không phạt lặp) | 32,07 | 23,04 | 66,68 | 70,89 | **14,19%** | 68,0 |
 | **`Balanced` (`pen=1.15, ng=4`)** | 27,85 | 17,40 | 46,57 | 45,09 | **0,42% (-97%)** | **59,1 (-13%)** |
 
-- **Phát hiện sâu:** `Balanced` giảm **97% lặp từ** giúp TTS nghe tự nhiên, nhưng `no_repeat_ngram_size=4` đôi lúc cản lặp lại tên riêng dài (*"Lịch sử Việt Nam bằng tranh"*) → gợi mở cải tiến **Entity-Exempt Repetition Penalty**.
+- **Phát hiện thuật toán quan trọng & Giải pháp `Prompt-Exempt Decoding` (`caption_plugin.py`):**
+  - `Balanced` giảm **97% lặp từ**, nhưng `NoRepeatNGramLogitsProcessor(4)` mặc định của Hugging Face kiểm tra cả `input_ids` đầu vào → **vô tình chặn `E2` copy cụm 4-gram từ chính `ocr_text` trong prompt**!
+  - **Đã cài đặt & kiểm thử (`16/16 PASS`):** custom `GeneratedOnlyNoRepeatNGramLogitsProcessor` + `GeneratedOnlyRepetitionPenaltyLogitsProcessor` (`--decoding-preset prompt_exempt`) chỉ phạt lặp trên `input_ids[:, prompt_len:]`, miễn trừ hoàn toàn token OCR trong prompt.
 
 ---
 
@@ -135,20 +137,21 @@
 
 ## SLIDE 12 — Bảng Ablation 5 Nhánh Hoàn Chỉnh (`B0→B1→E1→E2→E3`) & Error Analysis *(Bản)*
 - **Hình chèn:** `reports/charts/unified_team_ablation.png` & `reports/charts/ban_book_vs_sgk_breakdown.png`
-- **Kết quả đầy đủ cả 4 Track trên toàn tập Test (`N=236`) và Tập Gold Xác Minh Tay (`N=30`: Sang 15 + Bản 15):**
+- **Kết quả đầy đủ cả 4 Track trên toàn tập Test (`N=236`) và Tập Gold Xác Minh Tay (`N=60`: đủ 4 thành viên × 15 mẫu):**
 
-| Thực nghiệm | ROUGE-L (236) | BLEU-4 (236) | METEOR (236) | CIDEr-D (236) | BERTScore (236) | METEOR (Gold-30) | Ent. F1 (Gold-30) | OCR Rec (Gold-30) |
+| Thực nghiệm | ROUGE-L (236) | BLEU-4 (236) | METEOR (236) | CIDEr-D (236) | BERTScore (236) | METEOR (Gold-60) | Ent. F1 (Gold-60) | OCR Rec (Gold-60) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `B0` Qwen2.5-VL-3B | 14,12 | 4,11 | 17,43 | 0,256 | 84,02 | 17,64 | 24,74 | 43,89 |
-| `B0` Qwen2-VL-2B (Tài) | 14,69 | 3,27 | 16,54 | 0,189 | — | 19,97 | 29,65 | 51,76 |
-| `B1` Raw QLoRA (Đạt) | 26,98 | 14,99 | 35,20 | 0,823 | 88,07 | 34,22 | 41,17 | 73,10 |
-| **`E1` Cleaned QLoRA (Đạt)** | **28,04** | **16,79** | 36,93 | **0,943** | **88,30** | **35,99** | **49,79** | **76,65** |
-| **`E2` Grounded 3B (Bản)** | 27,00 | 16,57 | **37,00** | 0,895 | 88,14 | 33,86 | 36,35 | 63,65 |
-| `E3` Grounded 2B (Bản) | 23,23 | 9,36 | 27,74 | 0,384 | 87,50 | 28,05 | 32,64 | 40,08 |
+| `B0` Qwen2.5-VL-3B | 14,12 | 4,11 | 17,43 | 0,256 | 84,02 | 19,11 | 28,33 | 53,77 |
+| `B0` Qwen2-VL-2B (Tài) | 14,69 | 3,27 | 16,54 | 0,189 | 84,72 | 19,38 | 34,34 | 64,77 |
+| `B1` Raw QLoRA (Đạt) | 26,98 | 14,99 | 35,20 | 0,823 | 88,07 | 33,95 | 44,83 | **74,16** |
+| **`E1` Cleaned QLoRA (Đạt)** | **28,04** | **16,79** | 36,93 | **0,943** | **88,30** | **34,83** | **47,35** | 72,51 |
+| **`E2` Grounded 3B (Bản)** | 27,00 | 16,57 | **37,00** | 0,895 | 88,14 | 33,59 | 45,88 | 64,67 |
+| `E3` Grounded 2B (Bản) | 23,23 | 9,36 | 27,74 | 0,384 | 87,50 | 27,71 | 41,97 | 53,36 |
+| **`E4-Selective` (OCR-Gated)** | 27,55 | 16,12 | 36,65 | 0,861 | — | 33,70 | 45,82 | 64,67 |
 
-- **Phân tích bổ trợ `E1` vs `E2` & Error Analysis (`reports/ban_error_analysis.md`):**
-  - `E1` dẫn đầu các độ đo bề mặt vì không bị nhiễu ngữ cảnh trang lân cận trên `68,3%` hình không có chữ; `E2` đạt **METEOR cao nhất (`37,00`)**, lặp từ thấp hơn (`0,41%` vs `0,50%`) và hỗ trợ đối chiếu OCR/niên đại trong `HistoricalFactualityVerifier`.
-  - **Sửa triệt để ảo giác của `B0`:** Ảnh cánh đồng lúa + máy gặt (`page99_1`) bị `B0` bịa thành *"bản đồ Việt Nam"* (`RL 0,058`) → sau QLoRA tả đúng cánh đồng lúa & máy gặt (`RL 0,294`); lỗi pha chữ Trung của `E3` (2B) bị `FactualityFilter` chặn (`4/5` ca lỗi nặng).
+- **Cải tiến `E4-Selective` & Kiểm định Bootstrap (`B=1.000`, `reports/ablation_significance_and_selective.md`):**
+  - Định tuyến theo cổng `has_text` của Sang (`142` ảnh thuần hình → `E1`, `94` ảnh có chữ → `E2`) giúp tăng có ý nghĩa thống kê ROUGE-L so với `E2` (`+0,54`, `p=0,038*`) và đạt đỉnh **Gemini Judge `2,60/5`** (Visual `2,84`, Factuality `2,86`).
+  - Paired Bootstrap xác nhận các bước nhảy `B0→B1` (`p<0,001`), `B1→E1` (**`+1,06` R-L `p=0,004**`**, **`+1,73` MET `p<0,001**`**) và `B0→E4-Sel` (`+13,42` R-L, `+0,99` Judge, `p<0,001**`) đều có ý nghĩa thống kê cao.
 
 ---
 
@@ -192,16 +195,19 @@
 
 ## SLIDE 16 — Đánh Giá Chuyên Sâu: Historical Entity F1 & Gemini LLM-as-a-Judge *(Tài)*
 - **Hình chèn:** `reports/charts/tai_judge_entity_comparison.png`
-- **Đánh giá toàn bộ `236` ảnh Test (`Entity F1` / `Year F1` / `Hallucination Rate`) & `N=50` mẫu phân tầng chấm bởi `gemini-2.5-flash` (thang 1–5):**
+- **Đánh giá toàn bộ `236` ảnh Test (`Entity F1` / `Year F1` / `Hallucination Rate`) & `N=50` mẫu phân tầng chấm đồng bộ cả 6 mô hình bởi `gemini-3.5-flash-lite` (thang 1–5):**
 
 | Thực nghiệm | Entity F1 ↑ | Year F1 ↑ | Halluc Rate ↓ | Visual (1–5) | Factuality (1–5) | Clarity (1–5) | Judge Avg ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `B0` Qwen2.5-VL-3B | 22,66% | 80,54% | 51,90% | 1,52 | 1,70 | 1,42 | **1,55** |
-| `B0` Qwen2-VL-2B (Tài) | 47,73% | 79,65% | 22,42% | 1,60 | 1,72 | **2,20** | **1,84** |
-| **`E2` Qwen2.5-VL-3B Grounded** | 48,64% | 83,97% | 21,38% | **2,62** | **2,62** | 1,86 | **2,37** |
-| `E3` Qwen2-VL-2B Grounded | **51,03%** | **85,17%** | **14,41%** | 2,44 | 2,50 | 2,02 | **2,32** |
+| `B0` Qwen2.5-VL-3B | 23,14% | 80,47% | 51,90% | 1,60 | 1,76 | 1,48 | **1,61** |
+| `B0` Qwen2-VL-2B (Tài) | 47,78% | 79,70% | 22,42% | 1,58 | 1,78 | **2,22** | **1,86** |
+| `B1` Raw QLoRA (Đạt) | 49,54% | **86,74%** | 23,53% | 2,54 | 2,76 | 2,02 | **2,44** |
+| `E1` Cleaned QLoRA (Đạt) | **51,13%** | 86,52% | 19,18% | 2,70 | 2,78 | 2,16 | **2,55** |
+| **`E2` Qwen2.5-VL-3B Grounded** | 48,68% | 83,97% | 21,38% | **2,82** | **2,86** | 2,02 | **2,57** |
+| `E3` Qwen2-VL-2B Grounded | 51,07% | 85,17% | **14,41%** | 2,54 | 2,72 | 2,18 | **2,48** |
+| **`E4-Selective` (OCR-Gated: E1+E2)** | — | — | 20,32% *(N=50)* | **2,84** | **2,86** | 2,10 | **2,60** |
 
-- **Insight quan trọng:** Grounding (`E2`/`E3`) tăng *Visual & Factuality* gần **`+1,0` điểm** và giảm **Hallucination Rate `-37,5 điểm %`** (`51,9% → 14,4%`); nhận xét của Gemini về điểm *Clarity* (1,86–2,02) khẳng định sự cần thiết của tầng hậu xử lý `TTSPlugin` (`E4`).
+- **Insight quan trọng:** Điểm Judge tăng đơn điệu rõ rệt theo đúng thang Ablation (**`1,61 → 2,44 → 2,55 → 2,57 → 2,60`**): `E1` thắng trên ảnh không chữ (`2,61`), `E2` thắng trên ảnh có chữ (`2,59`), nên `E4-Selective` kết hợp cổng OCR đạt đỉnh **`2,60/5`** (`+0,99` so với `B0`, `p < 0,001**`)! Điểm *Clarity* (2,02–2,18) khẳng định vai trò thiết yếu của `TTSPlugin`.
 
 ---
 
@@ -229,7 +235,7 @@
 ---
 
 ## SLIDE 19 — Hướng Phát Triển Có Cơ Sở Từ Thực Nghiệm *(Tài + Cả nhóm)*
-1. **Selective OCR Grounding & Entity-Exempt Repetition Penalty:** Chỉ nhúng `ocr_text` vào `31,7%` ảnh thực sự có chữ (`has_text=True`, tránh nhiễu ngữ cảnh trang ở `68,3%` tranh thuần hình ảnh) và miễn trừ tên riêng/tên sách khỏi `no_repeat_ngram_size=4`.
+1. **Tái suy luận GPU với `prompt_exempt` Decoding & OCR-Only Grounding:** Chạy lại lượt suy luận `E2` bằng custom `GeneratedOnly` LogitsProcessor đã cài đặt trong `caption_plugin.py` kết hợp chỉ đưa `ocr_text` (bỏ đoạn `text_in_image` nhiễu) để tối đa hóa cả OCR Recall lẫn ROUGE-L.
 2. **Curved-Text OCR cho Bản đồ Lịch sử:** Bổ sung bộ nắn chữ uốn cong dọc tên sông/địa danh để kéo Word Accuracy bản đồ (`56,2%`) tiệm cận sơ đồ (`88–92%`).
 3. **Tối ưu tốc độ thời gian thực:** Triển khai serving `vLLM` / `AWQ` + **Streaming TTS** phát câu đầu tiên trong `< 1,5 giây` cho mô hình local `E1`/`E2`/`E3`.
 4. **Historical RAG & Voice VQA:** Kết nối cơ sở tri thức SGK Lịch sử Việt Nam để kiểm chứng chéo niên đại, mở rộng sang hỏi đáp tương tác bằng giọng nói và thử nghiệm thực địa cùng học sinh khiếm thị.
