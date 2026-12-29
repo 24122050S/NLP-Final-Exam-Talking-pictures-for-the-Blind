@@ -4,6 +4,8 @@ Hệ thống trợ năng chuyển đổi **1.629 hình minh họa** trong **14 c
 
 Tài liệu này hướng dẫn chi tiết cách **kiểm chứng lại toàn bộ số liệu trong báo cáo trên CPU (~2–3 phút)**, cách **chạy Web Demo trợ năng**, và cách **chạy lại toàn bộ quá trình huấn luyện/suy luận trên GPU (Colab / Kaggle)**.
 
+> **Kho tài nguyên Google Drive (Dataset 1.629 ảnh, Checkpoints `E2`/`E3`, gói nộp bài):** https://drive.google.com/drive/folders/1PKl2cRFnwlfmYP2Fj7on5IHkiPWOz4Aa?usp=sharing
+
 ---
 
 ## 1. Kiểm Chứng Nhanh Toàn Bộ Số Liệu Báo Cáo (Dành Cho Giảng Viên — CPU ~2–3 Phút)
@@ -165,7 +167,8 @@ Giao diện Web Demo trợ năng (`QualityGate` + `RapidOCR/VietOCR` + `E2/E3 QL
 
 #### Cách A — Chạy 1-Click trên Google Colab T4 GPU miễn phí *(Khuyến nghị)*
 1. **Chuẩn bị tệp trên Google Drive:**
-   - Upload gói checkpoint `ban_outputs_bundle_full.zip` (hoặc thư mục `e2_qwen25vl_grounded` / `e3_qwen2vl2b_grounded`) vào Google Drive (ví dụ: `MyDrive/TalkingPictures/ban_outputs_bundle_full.zip`).
+   - Tải hoặc thêm lối tắt (*Add shortcut to Drive*) từ kho tài nguyên của nhóm: https://drive.google.com/drive/folders/1PKl2cRFnwlfmYP2Fj7on5IHkiPWOz4Aa?usp=sharing
+   - Đảm bảo có gói checkpoint `ban_outputs_bundle_full.zip` (hoặc thư mục `e2_qwen25vl_grounded` / `e3_qwen2vl2b_grounded`) trong Google Drive (ví dụ: `MyDrive/TalkingPictures/ban_outputs_bundle_full.zip`).
    - *(Tùy chọn)* Đặt thêm `Dataset-History.zip` vào `MyDrive/TalkingPictures/` để Cell 2 tự giải nén nhanh **4 ảnh tư liệu lịch sử mẫu** cho nút thử nhanh trên Web *(không bắt buộc — vẫn upload ảnh bất kỳ từ máy tính bình thường)*.
 2. **Mở notebook [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab:**
    - Vào menu **Runtime → Change runtime type → `T4 GPU` → Save**.
@@ -226,6 +229,7 @@ Chi tiết: [reports/unified_team_ablation.md](reports/unified_team_ablation.md)
 
 ---
 
-## 6. Sản Phẩm Báo Cáo & Slide Trong Repo
+## 6. Sản Phẩm Báo Cáo, Slide & Tài Nguyên Google Drive
 - **Báo cáo ACL Short Paper (tiếng Anh, ≤ 4 trang chính):** [reports/acl_short_paper/main.tex](reports/acl_short_paper/main.tex) *(xem hướng dẫn biên dịch Overleaf tại [reports/acl_short_paper/README.md](reports/acl_short_paper/README.md))*.
 - **Bộ Slide Seminar (đúng 20 slide):** [reports/final_seminar_20_slides.md](reports/final_seminar_20_slides.md).
+- **Google Drive (Dataset, Checkpoints `E2`/`E3`, Video & Tài nguyên nộp bài):** https://drive.google.com/drive/folders/1PKl2cRFnwlfmYP2Fj7on5IHkiPWOz4Aa?usp=sharing
