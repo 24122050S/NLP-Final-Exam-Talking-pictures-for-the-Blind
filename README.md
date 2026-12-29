@@ -131,10 +131,12 @@ uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
 | :--- | :--- | :--- | :--- |
 | **OCR Cache + 55-fig Eval (Sang)** | `RapidOCR+VietOCR+XY-Cut+Adaptive` (1.629 ảnh & 55 ảnh benchmark) | `modules/sang/colab_runner.ipynb` · `modules/sang/eval_history_dataset.py` | `outputs/ocr_cache_all.json`, `reports/sang_history_eval.md` |
 | **`B0` Zero-Shot (Tài)** | Zero-shot `Qwen2-VL-2B` (`image_only`) | `modules/tai/kaggle_b0_runner.ipynb` · `modules/tai/run_b0_zeroshot.py` | `outputs/preds_b0_tai.json` (`N=236`) |
-| **`B0` Zero-Shot (Bản)** | Zero-shot `Qwen2.5-VL-3B` (`image_only`) | `modules/ban/kaggle_runner.ipynb` (Cell 4) | `outputs/preds_b0_qwen25vl_zeroshot.json` (`N=236`) |
+| **`B0` Zero-Shot (Bản)** | Zero-shot `Qwen2.5-VL-3B` (`image_only`) | `modules/ban/kaggle_runner.ipynb` *(1 notebook gộp, `RUN_STAGE="B0"` hoặc `"ALL"`)* | `outputs/preds_b0_qwen25vl_zeroshot.json` (`N=236`) |
 | **`B1` & `E1` (Đạt)** | Raw QLoRA vs Cleaned QLoRA (`Qwen2.5-VL-3B`, `image_only`) | `modules/dat/colab_runner_b1_e1.ipynb` · `modules/dat/kaggle_runner_b1_e1.ipynb` · `modules/dat/run_b1_e1.py` | `outputs/preds_b1_dat.json`, `outputs/preds_e1_dat.json` (`N=236`) |
-| **`E2` + Decoding (Bản)** | Grounded QLoRA `Qwen2.5-VL-3B` (OCR + Page Context) + Greedy Ablation | `modules/ban/kaggle_runner.ipynb` + `kaggle_runner_part2.ipynb` · `colab_runner.ipynb` | `outputs/preds_e2_ban.json` (`N=236`), `preds_e2_greedy_ablation.json` (`N=60`) |
-| **`E3` Backbone (Bản)** | Compact Grounded QLoRA `Qwen2-VL-2B` + Factuality Filter | `modules/ban/kaggle_runner_e3.ipynb` | `outputs/preds_e3_ban.json` (`N=236`) |
+| **`E2` + Decoding (Bản)** | Grounded QLoRA `Qwen2.5-VL-3B` (OCR + Page Context) + Greedy Ablation | `modules/ban/kaggle_runner.ipynb` *(tự kế thừa checkpoint đệ quy `PREVIOUS="AUTO"`)* · `modules/ban/colab_runner.ipynb` | `outputs/preds_e2_ban.json` (`N=236`), `preds_e2_greedy_ablation.json` (`N=60`) |
+| **`E3` Backbone (Bản)** | Compact Grounded QLoRA `Qwen2-VL-2B` + Factuality Filter | `modules/ban/kaggle_runner.ipynb` *(cùng 1 notebook gộp, tự nối tiếp sau `E2`)* | `outputs/preds_e3_ban.json` (`N=236`) |
+
+> **Chạy đệ quy vượt giới hạn 12h Kaggle cho Track B (`modules/ban/kaggle_runner.ipynb`):** Phiên 1 chỉ cần gắn `Dataset-History` và bấm *Save & Run All* (checkpoint tự lưu mỗi 15 bước vào `/kaggle/working/ban_outputs/`). Khi cần chạy nối sang phiên tiếp theo, bấm **Edit** chính notebook đó → **+ Add Input → Your Work → chọn Output của Version trước** → *Save & Run All*; mặc định `PREVIOUS = "AUTO"` tự khôi phục checkpoint, bỏ qua phần đã xong và chạy tiếp phần còn lại cho đến khi xuất đủ `ban_outputs_bundle_full.zip`.
 
 ---
 
