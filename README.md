@@ -157,8 +157,45 @@ uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000 --reload
 4. **Track D — Tài (`B0` Zero-Shot 2B + `Entity F1` & `Gemini LLM-as-a-Judge`):**
    - **Trên Kaggle GPU T4 (~1,5–2 giờ trọn bộ):** Mở [modules/tai/kaggle_b0_runner.ipynb](modules/tai/kaggle_b0_runner.ipynb) → chọn **Accelerator: `GPU T4 x2`**, **Internet: `ON`**, **+ Add Input** bộ `Dataset-History`. *(Tùy chọn)* Thêm Kaggle Secret `GEMINI_API_KEY` để chấm `LLM-as-a-Judge` thật bằng Gemini (nếu không thêm sẽ tự fallback sang `heuristic`). Bấm **Save & Run All** để xuất `tai_outputs_bundle.zip` (`preds_b0_tai.json`, `tai_judge_eval.*`, biểu đồ `tai_judge_entity_comparison.png`).
 
-5. **Chạy Web Demo Trợ Năng với Đủ 4 Plugin Thật trên GPU (Google Colab T4 1-Click):**
-   - Mở [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab (chọn **Runtime → T4 GPU**), đặt file `ban_outputs_bundle_full.zip` (chứa checkpoint `E2` / `E3`) trong Google Drive → bấm **Run All**. Notebook tự cài môi trường, nạp 4 Plugin thật (`QualityGate` + `RapidOCR/VietOCR` + `E2 QLoRA 4-bit` + `Edge-TTS`), khởi động FastAPI Editorial Studio và mở liên kết truy cập trực tiếp qua Colab `proxyPort(8000)`.
+5. **Chạy Web Demo với đủ 4 Plugin thật trên GPU:** Xem hướng dẫn chi tiết từng bước ở **Mục 4.3** bên dưới.
+
+### 4.3. Hướng Dẫn Chạy Web Demo *Editorial Studio* Trên GPU (Đủ 4 Plugin Thật)
+
+Giao diện Web Demo trợ năng (`QualityGate` + `RapidOCR/VietOCR` + `E2/E3 QLoRA 4-bit` + `Edge-TTS`) hỗ trợ 2 cách chạy trực tiếp trên GPU:
+
+#### Cách A — Chạy 1-Click trên Google Colab T4 GPU miễn phí *(Khuyến nghị)*
+1. **Chuẩn bị tệp trên Google Drive:**
+   - Upload gói checkpoint `ban_outputs_bundle_full.zip` (hoặc thư mục `e2_qwen25vl_grounded` / `e3_qwen2vl2b_grounded`) vào Google Drive (ví dụ: `MyDrive/TalkingPictures/ban_outputs_bundle_full.zip`).
+   - *(Tùy chọn)* Đặt thêm `Dataset-History.zip` vào `MyDrive/TalkingPictures/` để Cell 2 tự giải nén nhanh **4 ảnh tư liệu lịch sử mẫu** cho nút thử nhanh trên Web *(không bắt buộc — vẫn upload ảnh bất kỳ từ máy tính bình thường)*.
+2. **Mở notebook [colab_web_demo_gpu.ipynb](colab_web_demo_gpu.ipynb) trên Google Colab:**
+   - Vào menu **Runtime → Change runtime type → `T4 GPU` → Save**.
+   - Ở **Cell 2**, chọn mô hình ở ô `MODEL_CHOICE`:
+     - **`E2 (Qwen2.5-VL-3B)`**: chất lượng mô tả & độ bám chữ OCR cao nhất (`METEOR 37.00`).
+     - **`E3 (Qwen2-VL-2B)`**: nhẹ hơn, suy luận nhanh gấp ~2 lần (`72 MB` adapter).
+   - Bấm **Runtime → Run all** (lần đầu cài thư viện & tải trọng số mất ~3–5 phút).
+3. **Mở giao diện Web Live:**
+   - Khi **Cell 5** chạy xong, bấm nút **`Mở Talking Pictures Web Demo (GPU) ↗`** (sử dụng proxy chính chủ `google.colab.kernel.proxyPort(8000)` — ổn định, không bị lỗi DNS `trycloudflare.com` và không cần tài khoản `ngrok`).
+   - Ảnh đầu tiên mất ~30–60 giây để nạp mô hình 4-bit vào VRAM; từ ảnh thứ 2 trở đi chạy nhanh hơn hẳn. Có thể chạy **Cell 6** bất kỳ lúc nào để xem mức VRAM và 40 dòng log server gần nhất.
+
+#### Cách B — Chạy trực tiếp trên máy cá nhân / server có CUDA GPU (≥ 12–16 GB VRAM)
+1. Cài đủ thư viện của cả 4 Track (xem Mục 3) và giải nén checkpoint `E2` (hoặc `E3`) vào `checkpoints/e2_qwen25vl_grounded/` (phải chứa đủ `adapter_config.json` và `adapter_model.safetensors`).
+2. Khởi chạy FastAPI với đầy đủ 4 Plugin thật (tắt fallback Gemini để chạy 100% mô hình QLoRA cục bộ trên GPU):
+
+```powershell
+# Windows PowerShell:
+$env:USE_REAL_PLUGINS = "true"
+$env:BAN_ADAPTER_PATH = "checkpoints/e2_qwen25vl_grounded"
+$env:DISABLE_GEMINI_VISION = "1"
+uvicorn modules.tai.app.main:app --host 127.0.0.1 --port 8000
+```
+
+```bash
+# Linux / macOS:
+USE_REAL_PLUGINS=true BAN_ADAPTER_PATH=checkpoints/e2_qwen25vl_grounded DISABLE_GEMINI_VISION=1 \
+uvicorn modules.tai.app.main:app --host 0.0.0.0 --port 8000
+```
+
+3. Mở trình duyệt tại **`http://127.0.0.1:8000`** và kiểm tra **`http://127.0.0.1:8000/api/health`** để xác nhận cả 4 plugin (`quality_gate`, `ocr_safety`, `caption_vlm`, `tts`) đều ở trạng thái `"real"`. *(Đổi sang `checkpoints/e3_qwen2vl2b_grounded` nếu muốn chạy bản 2B nhẹ và nhanh gấp ~2 lần.)*
 
 ---
 
