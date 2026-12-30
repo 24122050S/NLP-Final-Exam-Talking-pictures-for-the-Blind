@@ -352,6 +352,56 @@ def verify_no_book_leakage(records: Sequence[Dict[str, Any]]) -> Tuple[bool, Dic
     return len(leaks) == 0, leaks
 
 
+_PROMPT_OCR_NOISE_SINGLE = re.compile(r"(?:^|(?<=\s))[A-Za-z0|/_~\\](?=\.?\s|$)")
+_PROMPT_OCR_VALID_SINGLE = frozenset({"a", "i", "v", "x"})
+_PROMPT_OCR_PURE_CONS = re.compile(r"^[BCDFGHJKLMNPQRSTVWXZ]{2,6}$")
+_PROMPT_OCR_BAD_4CONS = re.compile(r"^[BCDFGHJKLMNPQRSTVWXZ]{3,}[AEIOU]?$")
+_PROMPT_OCR_KEEP_ACRONYMS = frozenset(
+    {"GDP", "USD", "VND", "CN", "TCN", "SCN", "SGK", "LSVN", "VN", "TW", "UBND", "UNESCO", "NATO", "ASEAN", "EU", "WTO", "WHO", "LHQ", "TP", "TX", "TT", "KM", "CM", "MM", "MG", "ML", "KG", "HSD", "NSX", "EXP", "MFG"}
+)
+_PROMPT_OCR_REPEAT = re.compile(r"\b(\S+(?:\s+\S+){0,2})(?:\s+\1){1,}\b", re.IGNORECASE)
+
+
+def sanitize_ocr_for_prompt(ocr_text: str, max_chars: int = 600) -> str:
+    """Lightly strip obvious stray OCR map/hatch artifacts before feeding into the VLM prompt."""
+    s = unicodedata.normalize("NFC", (ocr_text or "")).strip()
+    if not s:
+        return ""
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"(\b\d+(?:-\d+)?\.)([^\s\d])", r"\1 \2", s)
+
+    tokens = s.split()
+    kept: List[str] = []
+    for idx, tok in enumerate(tokens):
+        core = tok.strip(".,;:()[]{}\"'`~|/_\\-")
+        if not core:
+            continue
+        up = core.upper()
+        nxt = tokens[idx + 1].strip(".,;:()[]{}\"'`~|/_\\-").upper() if idx + 1 < len(tokens) else ""
+        if up in _PROMPT_OCR_KEEP_ACRONYMS:
+            kept.append(tok)
+            continue
+        if up in {"I", "V", "X"} and nxt in {"TCN", "SCN", "CN"}:
+            kept.append(tok)
+            continue
+        if core == "0":
+            continue
+        if len(core) == 1 and core.isascii() and core.isalpha() and core.lower() not in {"a"}:
+            continue
+        if _PROMPT_OCR_PURE_CONS.match(core) and up not in _PROMPT_OCR_KEEP_ACRONYMS:
+            continue
+        if core.isupper() and core.isascii() and len(core) <= 5 and "NGH" not in core and _PROMPT_OCR_BAD_4CONS.match(core):
+            continue
+        kept.append(tok)
+
+    cleaned = re.sub(r"\s+", " ", " ".join(kept)).strip(" .,;:-")
+    cleaned = _PROMPT_OCR_REPEAT.sub(r"\1", cleaned)
+    if len(cleaned) <= max_chars:
+        return cleaned
+    cut = cleaned[:max_chars].rsplit(" ", 1)[0].strip()
+    return (cut or cleaned[:max_chars]).strip()
+
+
 def condense_page_context(page_text: str, max_chars: int = 320) -> str:
     """Keep a concise, noise-cleaned excerpt of surrounding textbook page text."""
     s = unicodedata.normalize("NFC", (page_text or "")).strip()
@@ -422,11 +472,17 @@ def build_grounded_prompt(
         if meta_parts:
             context_blocks.append("- " + " | ".join(meta_parts))
 
-    ocr_clean = re.sub(r"\s+", " ", (ocr_text or "")).strip()
+    ocr_clean = sanitize_ocr_for_prompt(ocr_text, max_chars=600)
     if ocr_clean:
-        context_blocks.append(f"- Chữ trích xuất trong hình (OCR đúng thứ tự đọc): {ocr_clean[:600]}")
+        context_blocks.append(f"- Chữ trích xuất trong hình (OCR đúng thứ tự đọc): {ocr_clean}")
+        ocr_integration_rule = (
+            "\n- Tích hợp OCR tự nhiên: Hãy lồng ghép mượt mà tiêu đề, mốc thời gian, tên nhân vật, "
+            "địa danh hoặc các mục chú giải tiêu biểu từ OCR ngay trong lời mô tả (ví dụ nêu rõ chủ đề bản đồ, "
+            "căn cứ/địa danh chính theo đúng OCR), KHÔNG tự đoán ghép sai địa danh ngoài ảnh và bỏ qua ký tự nhiễu."
+        )
     else:
         context_blocks.append("- Chữ trích xuất trong hình (OCR): Không có chữ nổi bật trong hình.")
+        ocr_integration_rule = ""
 
     if grounding_mode == "full_grounded":
         excerpt = condense_page_context(page_context, max_chars=320)
@@ -438,7 +494,7 @@ def build_grounded_prompt(
         f"{style_inst}\n"
         f"Ngữ cảnh xác thực đi kèm (ưu tiên bám sát tên riêng, mốc năm và sự kiện từ đây):\n"
         f"{ctx_str}\n"
-        f"{rules}"
+        f"{rules}{ocr_integration_rule}"
     )
 
 

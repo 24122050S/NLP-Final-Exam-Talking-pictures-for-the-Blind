@@ -343,6 +343,264 @@ def _ensure_period(text: str) -> str:
     return cleaned
 
 
+_OCR_KNOWN_ACRONYMS = frozenset(
+    {
+        "gdp", "usd", "vnd", "cn", "tcn", "scn", "sgk", "lsvn", "vn", "tw",
+        "ubnd", "unesco", "nato", "asean", "eu", "wto", "who", "lhq", "lx",
+        "tp", "tx", "tt", "km", "cm", "mm", "mg", "ml", "kg", "kcal",
+        "hsd", "nsx", "exp", "mfg", "usb", "led", "tv", "ai", "vlm", "ocr",
+    }
+)
+_OCR_VALID_SINGLE_TOKENS = frozenset({"ở", "à", "ô", "ý", "y", "a", "i", "v", "x"})
+_OCR_ROMAN_TOKENS = frozenset({"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"})
+_OCR_HAS_VOWEL_RE = re.compile(
+    r"[aeiouyăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]",
+    re.IGNORECASE,
+)
+_OCR_PURE_CONSONANT_NOISE_RE = re.compile(r"^[BCDFGHJKLMNPQRSTVWXZ]{2,6}$")
+_OCR_BAD_4_CONSONANT_RE = re.compile(r"^[BCDFGHJKLMNPQRSTVWXZ]{3,}[AEIOU]?$")
+_OCR_STRAY_SINGLE_RE = re.compile(r"^[A-Za-z0|/_~\\\-]$")
+_OCR_LEGEND_NUM_RE = re.compile(r"^\d+(?:\s*[-–—]\s*\d+)?[\.\)]\s*")
+_OCR_CONSEC_REPEAT_RE = re.compile(r"\b(\S+(?:\s+\S+){0,2})(?:\s+\1){1,}\b", re.IGNORECASE)
+_DETAIL_MODE_OCR_CHARS: Dict[str, int] = {
+    "concise": 95,
+    "fast": 95,
+    "ocr": 260,
+    "medium": 150,
+    "history_short": 150,
+    "detailed": 220,
+    "detail": 220,
+    "book": 220,
+}
+
+
+def _soften_vi_allcaps(token: str) -> str:
+    """Convert ALL-CAPS Vietnamese words (with diacritics) to Title Case so Edge-TTS reads naturally."""
+    if len(token) >= 2 and token.isupper() and _VI_DIACRITIC_RE.search(token):
+        return token[0] + token[1:].lower()
+    return token
+
+
+def _is_low_signal_ocr(text: str) -> bool:
+    """Reject tiny non-Vietnamese hatch-line false positives like 'SIS' or 'CONNI' without digits/acronyms."""
+    cleaned = text.strip()
+    if not cleaned:
+        return True
+    if _VI_DIACRITIC_RE.search(cleaned) or any(ch.isdigit() for ch in cleaned):
+        return False
+    words = [w.strip(".,;:()[]{}\"'") for w in cleaned.split() if w.strip(".,;:()[]{}\"'")]
+    if not words:
+        return True
+    if any(w.lower() in _OCR_KNOWN_ACRONYMS for w in words):
+        return False
+    # Single short ASCII all-caps token (<= 6 chars) with no digits/diacritics is almost always drawing noise
+    if len(words) == 1 and len(words[0]) <= 6 and words[0].isupper():
+        return True
+    return False
+
+
+def _clean_ocr_segment(seg: str, strip_legend_num: bool = True) -> str:
+    """Clean isolated OCR noise tokens while preserving Vietnamese, English, Roman numerals, and acronyms."""
+    s = _MULTI_SPACE_RE.sub(" ", (seg or "")).strip(" .,;:-–—|/_~")
+    if not s:
+        return ""
+    if strip_legend_num:
+        s = _OCR_LEGEND_NUM_RE.sub("", s).strip()
+    if not s:
+        return ""
+
+    raw_tokens = s.split()
+    kept = []
+    for idx, raw_tok in enumerate(raw_tokens):
+        core = raw_tok.strip(".,;:()[]{}\"'`~|/_\\-")
+        if not core:
+            continue
+        low = core.lower()
+        next_core = (
+            raw_tokens[idx + 1].strip(".,;:()[]{}\"'`~|/_\\-").upper()
+            if idx + 1 < len(raw_tokens)
+            else ""
+        )
+        prev_core = (
+            raw_tokens[idx - 1].strip(".,;:()[]{}\"'`~|/_\\-").lower()
+            if idx > 0
+            else ""
+        )
+
+        # Keep known acronyms verbatim (GDP, USD, TCN, SCN, CN, SGK, HSD...)
+        if low in _OCR_KNOWN_ACRONYMS:
+            kept.append(raw_tok.strip("|/_~"))
+            continue
+
+        # Keep Roman numerals when used with historical eras/chapters (e.g. X TCN, thế kỉ IX)
+        if core.upper() in _OCR_ROMAN_TOKENS and (
+            next_core in {"TCN", "SCN", "CN"}
+            or prev_core in {"kỉ", "kỷ", "tk", "chương", "phần", "tập", "đợt", "kì", "kỳ"}
+        ):
+            kept.append(raw_tok.strip("|/_~"))
+            continue
+
+        # Keep numbers/years/units/dates except stray standalone '0'
+        if core == "0":
+            continue
+        if any(ch.isdigit() for ch in core):
+            kept.append(raw_tok.strip(".,;:|/_~"))
+            continue
+
+        # Drop isolated single ASCII noise letters ('F', 'R', 'O', 'D', 'K', 'T') unless valid Vietnamese/English word
+        if _OCR_STRAY_SINGLE_RE.match(core):
+            if low in {"ở", "à", "ô", "ý", "y"}:
+                kept.append(raw_tok.strip("|/_~"))
+            elif low == "a" and idx + 1 < len(raw_tokens) and not _VI_DIACRITIC_RE.search(s):
+                kept.append(raw_tok.strip("|/_~"))
+            continue
+
+        # Drop pure consonant-only uppercase OCR artifacts ('TH', 'SP', 'BSM')
+        if _OCR_PURE_CONSONANT_NOISE_RE.match(core):
+            continue
+        # Drop 4-char uppercase garble ending in 1 vowel like 'RSMA' (never affects real English words like SUPPLIED)
+        if core.isupper() and core.isascii() and len(core) <= 5 and "NGH" not in core and _OCR_BAD_4_CONSONANT_RE.match(core):
+            continue
+        # Drop 2+ char pure ASCII gibberish with zero vowels
+        if len(core) >= 2 and core.isalpha() and not _OCR_HAS_VOWEL_RE.search(core):
+            continue
+
+        kept.append(_soften_vi_allcaps(raw_tok.strip("|/_~")))
+
+    # Soften ALL-CAPS Vietnamese multi-word phrases while preserving known acronyms (USD, GDP, TCN, SCN, CN...)
+    if len(kept) >= 2 and _VI_DIACRITIC_RE.search(" ".join(kept)):
+        softened = []
+        for w in kept:
+            w_core = w.strip(".,;:()[]{}\"'")
+            if (
+                len(w_core) >= 2
+                and w_core.isupper()
+                and w_core.lower() not in _OCR_KNOWN_ACRONYMS
+                and w_core not in _OCR_ROMAN_TOKENS
+            ):
+                softened.append(w.replace(w_core, w_core[0] + w_core[1:].lower(), 1))
+            else:
+                softened.append(w)
+        kept = softened
+
+    cleaned = _MULTI_SPACE_RE.sub(" ", " ".join(kept)).strip(" .,;:-–—")
+    # Collapse consecutive repeated labels from multi-column timelines (e.g. 'Khởi nghĩa Khởi nghĩa' -> 'Khởi nghĩa')
+    cleaned = _OCR_CONSEC_REPEAT_RE.sub(r"\1", cleaned)
+    alpha_chars = [ch for ch in cleaned if ch.isalpha()]
+    if len(alpha_chars) < 2:
+        return ""
+    return cleaned
+
+
+def clean_ocr_for_speech(
+    raw_ocr: str,
+    max_chars: int = 120,
+    max_words: int = 0,
+    reference_caption: str = "",
+    overlap_threshold: float = 0.75,
+    is_vi: bool = True,
+) -> str:
+    """General-purpose OCR cleaner for speech: handles prose vs map/chart labels, strips noise, never cuts mid-clause."""
+    text = _MULTI_SPACE_RE.sub(" ", (raw_ocr or "").replace("\r", "\n").replace("\n", ". ")).strip()
+    if not text:
+        return ""
+
+    # Insert missing spaces after numbered legend markers like '1.Kiều' or '5-6.Đỗ'
+    text = re.sub(r"(\b\d+(?:-\d+)?\.)([^\s\d])", r"\1 \2", text)
+    raw_segments = re.split(r"(?:\s*[.;]\s+|\s+(?=\d+(?:-\d+)?\.\s+))", text)
+
+    # Single clean short label (e.g. 'PARACETAMOL 500mg' or book title)
+    if len(raw_segments) == 1:
+        cleaned_single = _clean_ocr_segment(raw_segments[0])
+        if not cleaned_single or _is_low_signal_ocr(cleaned_single):
+            return ""
+        if reference_caption and _overlap_ratio(cleaned_single, reference_caption) >= overlap_threshold:
+            return ""
+        if max_words > 0 and len(cleaned_single.split()) > max_words:
+            return _truncate_words(cleaned_single, max_words, prefer_sentence_boundary=True)
+        return _truncate_cleanly(cleaned_single, max_chars)
+
+    # Multi-segment OCR: filter noise, deduplicate, and classify prose vs label/map list
+    seen_norm: Set[str] = set()
+    clean_segments = []
+    for raw_seg in raw_segments:
+        seg = _clean_ocr_segment(raw_seg)
+        if not seg or _is_low_signal_ocr(seg):
+            continue
+        # Drop dangling truncated 1-2 word standalone era markers like bare 'TCN' / 'CN'
+        if seg.upper() in {"TCN", "SCN", "CN"}:
+            continue
+        norm_key = " ".join(sorted(_normalize_tokens(seg)))
+        if not norm_key or norm_key in seen_norm:
+            continue
+        seen_norm.add(norm_key)
+        if reference_caption and _overlap_ratio(seg, reference_caption) >= 0.85:
+            continue
+        clean_segments.append(seg)
+
+    if not clean_segments:
+        return ""
+
+    # Detect prose/dialogue (longer complete sentences, avg >= 7 words) vs map/chart/timeline labels
+    avg_seg_words = sum(len(s.split()) for s in clean_segments) / float(len(clean_segments))
+    is_prose = avg_seg_words >= 7.0
+
+    sep = ". " if is_prose else ", "
+    suffix_more = "và một số chú thích khác" if is_vi else "and other labels"
+    suffix_words = 0 if is_prose else len(suffix_more.split())
+    suffix_chars = 0 if is_prose else (len(suffix_more) + 2)
+
+    chosen = []
+    cur_chars = 0
+    cur_words = 0
+    omitted = 0
+
+    for idx, seg in enumerate(clean_segments):
+        seg_words = len(seg.split())
+        sep_chars = len(sep) if chosen else 0
+        has_more_after = idx < len(clean_segments) - 1
+        reserve_words = suffix_words if (has_more_after and max_words > 0) else 0
+        reserve_chars = suffix_chars if (has_more_after and max_chars > 0) else 0
+
+        fits_chars = max_chars <= 0 or (cur_chars + sep_chars + len(seg) + reserve_chars <= max_chars)
+        fits_words = max_words <= 0 or (cur_words + seg_words + reserve_words <= max_words)
+
+        if fits_chars and fits_words:
+            chosen.append(seg)
+            cur_chars += sep_chars + len(seg)
+            cur_words += seg_words
+        else:
+            if not chosen:
+                trimmed = seg
+                if max_words > 0:
+                    trimmed = _truncate_words(trimmed, max_words, prefer_sentence_boundary=True)
+                if max_chars > 0:
+                    trimmed = _truncate_cleanly(trimmed, max_chars)
+                if trimmed:
+                    chosen.append(trimmed)
+                omitted = len(clean_segments) - 1
+            else:
+                omitted = len(clean_segments) - idx
+            break
+
+    if not chosen:
+        return ""
+
+    joined = sep.join(chosen)
+    if not is_prose and omitted >= 2:
+        last_seg = chosen[-1].lower()
+        effective_suffix = (
+            ("cùng một số chú thích khác" if " và " in last_seg else suffix_more)
+            if is_vi
+            else suffix_more
+        )
+        cand = f"{joined} {effective_suffix}"
+        cand_ok_words = max_words <= 0 or len(cand.split()) <= max_words
+        if cand_ok_words:
+            joined = cand
+    return joined
+
+
 def _truncate_cleanly(text: str, max_chars: int) -> str:
     cleaned = _MULTI_SPACE_RE.sub(" ", text).strip()
     if max_chars <= 0 or len(cleaned) <= max_chars:
@@ -466,6 +724,8 @@ def format_narration(
         mode_key = detail_mode.lower().strip()
         if mode_key in _DETAIL_MODE_BUDGETS:
             max_caption_words, max_total_words = _DETAIL_MODE_BUDGETS[mode_key]
+        if mode_key in _DETAIL_MODE_OCR_CHARS and max_ocr_chars == 120:
+            max_ocr_chars = _DETAIL_MODE_OCR_CHARS[mode_key]
 
     raw_caption = (caption_out.caption or "").strip() if caption_out else ""
     is_uncertain = bool(caption_out.is_uncertain) if caption_out else False
@@ -500,15 +760,57 @@ def format_narration(
         else:
             parts.append(_ensure_period(raw_caption))
 
-    # 3. OCR text (skip if already redundant with caption)
+    # 3. OCR text (skip if VLM already wove OCR naturally into the caption; otherwise add clean natural bridge)
     if raw_ocr:
-        concise_ocr = _truncate_cleanly(raw_ocr, max_ocr_chars)
-        if not raw_caption or _overlap_ratio(concise_ocr, raw_caption) < overlap_threshold:
-            if raw_caption:
-                ocr_prefix = "Trên đó có chữ: " if is_vi else "It says: "
+        raw_seg_count = len(re.split(r"(?:\s*[.;]\s+|\s+(?=\d+(?:-\d+)?\.\s+))", raw_ocr))
+        is_dense_ocr = raw_seg_count >= 3 and len(raw_ocr.split()) >= 12
+        caption_word_count = len(raw_caption.split()) if raw_caption else 0
+
+        if raw_caption:
+            if is_dense_ocr:
+                ocr_prefix = (
+                    "Một số chữ và chú thích chính trên hình gồm: "
+                    if is_vi
+                    else "Key text and labels on the image include: "
+                )
             else:
-                ocr_prefix = "Nội dung chữ đọc được: " if is_vi else "Detected text: "
-            parts.append(_ensure_period(ocr_prefix + concise_ocr))
+                ocr_prefix = "Trên đó có chữ: " if is_vi else "It says: "
+        else:
+            ocr_prefix = "Nội dung chữ đọc được: " if is_vi else "Detected text: "
+
+        prefix_words = len(ocr_prefix.split())
+        used_words = len(" ".join(parts).split()) if parts else 0
+        rem_words = (max_total_words - used_words - prefix_words) if max_total_words > 0 else 0
+
+        # If a detailed VLM narration already integrated a substantial share of a dense map/chart OCR,
+        # avoid mechanically bolting an OCR list onto the end (full OCR remains in the OCR card).
+        effective_overlap_limit = (
+            min(overlap_threshold, 0.45)
+            if (is_dense_ocr and caption_word_count >= 55)
+            else overlap_threshold
+        )
+
+        if max_total_words <= 0 or rem_words >= 3:
+            concise_ocr = clean_ocr_for_speech(
+                raw_ocr=raw_ocr,
+                max_chars=max_ocr_chars,
+                max_words=rem_words if max_total_words > 0 else 0,
+                reference_caption=raw_caption,
+                overlap_threshold=overlap_threshold,
+                is_vi=is_vi,
+            )
+            if concise_ocr:
+                overall_clean_ocr = clean_ocr_for_speech(
+                    raw_ocr=raw_ocr,
+                    max_chars=max_ocr_chars,
+                    max_words=0,
+                    reference_caption="",
+                    overlap_threshold=1.0,
+                    is_vi=is_vi,
+                )
+                covered_ratio = _overlap_ratio(overall_clean_ocr or concise_ocr, raw_caption) if raw_caption else 0.0
+                if not raw_caption or covered_ratio < effective_overlap_limit:
+                    parts.append(_ensure_period(ocr_prefix + concise_ocr))
 
     # 4. Non-urgent spatial hint (skip if already mentioned or if narration is already long)
     if raw_spatial and not is_urgent_hazard:
