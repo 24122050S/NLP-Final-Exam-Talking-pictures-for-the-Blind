@@ -27,9 +27,10 @@ from __future__ import annotations
 import io
 import math
 import re
+import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -43,6 +44,10 @@ BACKBONE_DEFAULT_IDS: Dict[str, str] = {
     "vintern": "5CD-AI/Vintern-1B-v3_5",
     "mock": "mock-grounded-vlm",
 }
+
+
+class GenerationCancelledError(RuntimeError):
+    """Raised when an active VLM generation job is cancelled by the user."""
 
 MODE_MAX_NEW_TOKENS: Dict[str, int] = {
     "fast": 140,
@@ -373,8 +378,13 @@ class CaptionPlugin:
         prompt: str,
         max_new_tokens: int,
         decoding_cfg: Dict[str, Any],
+        on_token: Optional[Callable[[str], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> Tuple[str, Optional[float]]:
         import torch
+
+        if cancel_event is not None and cancel_event.is_set():
+            raise GenerationCancelledError("Caption generation cancelled before start.")
 
         messages = [
             {
@@ -418,8 +428,72 @@ class CaptionPlugin:
         elif gen_kwargs.get("no_repeat_ngram_size", 0) <= 0:
             gen_kwargs.pop("no_repeat_ngram_size", None)
 
-        with torch.inference_mode():
-            outputs = self._model.generate(**inputs, **gen_kwargs)
+        if cancel_event is not None:
+            from transformers import StoppingCriteria, StoppingCriteriaList
+
+            class _CancelCriteria(StoppingCriteria):
+                def __call__(self, input_ids, scores, **kwargs) -> bool:
+                    return cancel_event.is_set()
+
+            gen_kwargs["stopping_criteria"] = StoppingCriteriaList([_CancelCriteria()])
+
+        if on_token is not None:
+            from transformers import TextIteratorStreamer
+
+            tokenizer = getattr(self._processor, "tokenizer", self._processor)
+            streamer = TextIteratorStreamer(
+                tokenizer,
+                skip_prompt=True,
+                skip_special_tokens=True,
+                timeout=90.0,
+            )
+            gen_kwargs["streamer"] = streamer
+            holder: Dict[str, Any] = {"outputs": None, "error": None}
+
+            def _run_gen() -> None:
+                try:
+                    with torch.inference_mode():
+                        holder["outputs"] = self._model.generate(**inputs, **gen_kwargs)
+                except Exception as exc:
+                    holder["error"] = exc
+
+            worker = threading.Thread(target=_run_gen, daemon=True)
+            worker.start()
+
+            chunks: List[str] = []
+            last_emit = 0.0
+            try:
+                for piece in streamer:
+                    if cancel_event is not None and cancel_event.is_set():
+                        break
+                    if not piece:
+                        continue
+                    chunks.append(piece)
+                    now = time.perf_counter()
+                    if now - last_emit >= 0.08:
+                        last_emit = now
+                        try:
+                            on_token("".join(chunks))
+                        except Exception:
+                            pass
+                if chunks and not (cancel_event is not None and cancel_event.is_set()):
+                    try:
+                        on_token("".join(chunks))
+                    except Exception:
+                        pass
+            finally:
+                worker.join()
+
+            if cancel_event is not None and cancel_event.is_set():
+                raise GenerationCancelledError("Caption generation cancelled by user.")
+            if holder["error"] is not None:
+                raise holder["error"]
+            outputs = holder["outputs"]
+        else:
+            with torch.inference_mode():
+                outputs = self._model.generate(**inputs, **gen_kwargs)
+            if cancel_event is not None and cancel_event.is_set():
+                raise GenerationCancelledError("Caption generation cancelled by user.")
 
         gen_ids = outputs.sequences[0][prompt_len:]
         caption = self._processor.decode(gen_ids, skip_special_tokens=True).strip()
@@ -505,8 +579,12 @@ class CaptionPlugin:
         ocr_context: str = "",
         page_context: str = "",
         metadata: Optional[Dict[str, Any]] = None,
+        on_token: Optional[Callable[[str], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> CaptionOutput:
         """Generate a grounded Vietnamese historical caption with hallucination verification."""
+        if cancel_event is not None and cancel_event.is_set():
+            raise GenerationCancelledError("Caption generation cancelled before start.")
         t0 = time.perf_counter()
         image = decode_image_bytes(image_bytes)
         if image is None:
@@ -555,12 +633,19 @@ class CaptionPlugin:
                 book_title=book_title,
                 doc_type=doc_type,
             )
+            if on_token is not None:
+                try:
+                    on_token(raw_caption)
+                except Exception:
+                    pass
         elif self.backend in ("qwen25vl", "qwen2vl"):
             raw_caption, avg_logprob = self._generate_qwen(
                 image=image,
                 prompt=prompt,
                 max_new_tokens=max_new_tokens,
                 decoding_cfg=decoding_cfg,
+                on_token=on_token,
+                cancel_event=cancel_event,
             )
         else:
             raw_caption, avg_logprob = self._generate_vintern(
@@ -569,6 +654,11 @@ class CaptionPlugin:
                 max_new_tokens=max_new_tokens,
                 decoding_cfg=decoding_cfg,
             )
+            if on_token is not None:
+                try:
+                    on_token(raw_caption)
+                except Exception:
+                    pass
 
         clean_cap = clean_caption_text(
             raw_caption,

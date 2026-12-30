@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
 <body>
   <a href="#main" class="skip-link">Chuyển tới nội dung chính</a>
@@ -141,7 +141,17 @@
           <div id="preview-wrap" class="artwork-frame hidden">
             <div id="artwork-viewport" class="artwork-viewport">
               <img id="preview" alt="Hình minh họa đang được trưng bày để phân tích" />
-              <div id="scan-line" class="scan-line hidden" aria-hidden="true"></div>
+              <div id="scanner-hud" class="scanner-hud hidden" aria-hidden="true">
+                <span class="reticle reticle-tl"></span>
+                <span class="reticle reticle-tr"></span>
+                <span class="reticle reticle-bl"></span>
+                <span class="reticle reticle-br"></span>
+                <div id="scan-line" class="scan-line"></div>
+                <div class="scanner-pill">
+                  <span class="scanner-dot"></span>
+                  <span id="scanner-badge">Tầng 1/4 · Kiểm định chất lượng</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -220,35 +230,52 @@
 
       <!-- RIGHT STAGE: WARM ARCHIVAL READING FOLIO -->
       <section class="folio-pane" aria-label="Bản mô tả và bằng chứng phân tích">
-        <!-- 4-Stage Pipeline Stepper (Crisp 4-column grid, zero scrollbars) -->
-        <div class="pipeline-stepper" aria-label="Tiến trình xử lý 4 bước">
-          <div class="p-step" data-step="quality" data-state="idle">
-            <span class="p-node mono">01</span>
-            <div class="p-info">
-              <strong>Chất lượng</strong>
-              <span id="st-q" class="mono">Chờ</span>
+        <!-- 4-Stage Pipeline Stepper + Continuous Progress Rail -->
+        <div class="stepper-shell" aria-label="Tiến trình xử lý 4 bước">
+          <div class="pipeline-stepper">
+            <div class="p-step" data-step="quality" data-state="idle">
+              <span class="p-node mono">
+                <span class="p-num">01</span>
+                <svg class="p-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8" /></svg>
+              </span>
+              <div class="p-info">
+                <strong>Chất lượng</strong>
+                <span id="st-q" class="mono">Chờ</span>
+              </div>
+            </div>
+            <div class="p-step" data-step="ocr" data-state="idle">
+              <span class="p-node mono">
+                <span class="p-num">02</span>
+                <svg class="p-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8" /></svg>
+              </span>
+              <div class="p-info">
+                <strong>OCR &amp; Bố cục</strong>
+                <span id="st-o" class="mono">Chờ</span>
+              </div>
+            </div>
+            <div class="p-step" data-step="vlm" data-state="idle">
+              <span class="p-node mono">
+                <span class="p-num">03</span>
+                <svg class="p-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8" /></svg>
+              </span>
+              <div class="p-info">
+                <strong>Mô tả VLM</strong>
+                <span id="st-c" class="mono">Chờ</span>
+              </div>
+            </div>
+            <div class="p-step" data-step="tts" data-state="idle">
+              <span class="p-node mono">
+                <span class="p-num">04</span>
+                <svg class="p-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8" /></svg>
+              </span>
+              <div class="p-info">
+                <strong>Giọng đọc</strong>
+                <span id="st-t" class="mono">Chờ</span>
+              </div>
             </div>
           </div>
-          <div class="p-step" data-step="ocr" data-state="idle">
-            <span class="p-node mono">02</span>
-            <div class="p-info">
-              <strong>OCR &amp; Bố cục</strong>
-              <span id="st-o" class="mono">Chờ</span>
-            </div>
-          </div>
-          <div class="p-step" data-step="vlm" data-state="idle">
-            <span class="p-node mono">03</span>
-            <div class="p-info">
-              <strong>Mô tả VLM</strong>
-              <span id="st-c" class="mono">Chờ</span>
-            </div>
-          </div>
-          <div class="p-step" data-step="tts" data-state="idle">
-            <span class="p-node mono">04</span>
-            <div class="p-info">
-              <strong>Giọng đọc</strong>
-              <span id="st-t" class="mono">Chờ</span>
-            </div>
+          <div class="stepper-rail" aria-hidden="true">
+            <div id="stepper-progress" class="stepper-rail-fill"></div>
           </div>
         </div>
 
@@ -334,23 +361,33 @@
             </ol>
           </div>
 
-          <!-- Live GPU Processing Skeleton -->
-          <div id="spoken-loading" class="folio-loading hidden" aria-busy="true" aria-live="polite">
+          <!-- Live GPU Processing & Real-Time Token Streaming Panel -->
+          <div id="spoken-loading" class="folio-loading hidden" data-stage="quality" aria-busy="true" aria-live="polite">
             <div class="loading-head">
               <div class="loading-meta">
-                <span class="spinner" aria-hidden="true"></span>
-                <div>
+                <div id="loading-visual" class="loading-visual" aria-hidden="true">
+                  <span class="spinner"></span>
+                </div>
+                <div class="loading-copy">
                   <strong id="loading-stage">Đang kiểm định chất lượng ảnh…</strong>
-                  <span id="loading-sub" class="loading-sub">Hệ thống đang xử lý từng tầng AI trên GPU</span>
+                  <span id="loading-sub" class="loading-sub">Kiểm tra độ nét, độ sáng và độ phân giải trên CPU</span>
                 </div>
               </div>
               <div class="loading-right">
+                <span id="loading-word-pill" class="loading-word-pill mono hidden">0 từ</span>
                 <span id="loading-elapsed" class="loading-timer mono">00:00</span>
                 <button id="cancel-btn" type="button" class="tool-btn tool-btn-danger">Hủy</button>
               </div>
             </div>
             <div id="loading-ocr-preview" class="loading-ocr hidden"></div>
-            <div class="loading-skeleton" aria-hidden="true">
+            <div id="loading-stream-wrap" class="stream-wrap hidden">
+              <p class="stream-text"><span id="loading-stream-text"></span><span class="stream-caret" aria-hidden="true"></span></p>
+            </div>
+            <div id="loading-tts-wave" class="tts-wave-banner hidden" aria-hidden="true">
+              <div class="tts-bars"><span></span><span></span><span></span><span></span><span></span></div>
+              <span>Đang tổng hợp giọng đọc tiếng Việt (Edge-TTS)… Bạn có thể đọc trước nội dung phía trên.</span>
+            </div>
+            <div id="loading-skeleton" class="loading-skeleton" aria-hidden="true">
               <div class="skel-line w-92"></div>
               <div class="skel-line w-100"></div>
               <div class="skel-line w-85"></div>
@@ -578,6 +615,6 @@
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=11"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>

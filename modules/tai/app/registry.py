@@ -20,6 +20,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import threading
 import time
 from typing import Any, Callable, Dict, Optional
 
@@ -41,6 +42,10 @@ from shared.interfaces import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class PipelineCancelledError(RuntimeError):
+    """Raised when an active pipeline run is cancelled via cancel_event."""
 
 
 @dataclass
@@ -207,6 +212,8 @@ class PluginRegistry:
         mode: str,
         ocr_context: str,
         page_context: str,
+        on_token: Optional[Callable[[str], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> CaptionOutput:
         """Call Caption plugin while staying backward-compatible with older signatures."""
         sig = inspect.signature(self._caption_fn)
@@ -217,6 +224,10 @@ class PluginRegistry:
             kwargs["ocr_context"] = ocr_context
         if "page_context" in sig.parameters:
             kwargs["page_context"] = page_context
+        if "on_token" in sig.parameters and on_token is not None:
+            kwargs["on_token"] = on_token
+        if "cancel_event" in sig.parameters and cancel_event is not None:
+            kwargs["cancel_event"] = cancel_event
         return self._caption_fn(**kwargs)
 
     def run_pipeline(
@@ -229,6 +240,8 @@ class PluginRegistry:
         bypass_quality_gate: bool = False,
         gemini_api_key: str = "",
         on_stage: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
+        on_token: Optional[Callable[[str], None]] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> PipelineResult:
         """Execute full 4-stage pipeline: QualityGate -> OCR -> Grounded VLM -> TTS."""
         def _emit(step: str, status: str, payload: Optional[Dict[str, Any]] = None) -> None:
@@ -238,6 +251,11 @@ class PluginRegistry:
                 except Exception:
                     pass
 
+        def _check_cancel() -> None:
+            if cancel_event is not None and cancel_event.is_set():
+                raise PipelineCancelledError("Pipeline execution cancelled by user.")
+
+        _check_cancel()
         t_start = time.perf_counter()
         audio_mime = "audio/mpeg" if self.active_plugins["tts"] == "real" else "audio/wav"
         effective_gemini_key = (gemini_api_key or "").strip() or load_env_gemini_key()
@@ -289,6 +307,7 @@ class PluginRegistry:
             )
 
         _emit("quality", "done", {"ms": quality_ms})
+        _check_cancel()
 
         if use_gemini:
             # Real cloud vision OCR + Captioning via Gemini Vision API
@@ -300,30 +319,58 @@ class PluginRegistry:
                 mode=mode,
                 page_context=page_context,
             )
+            _check_cancel()
             ocr_ms = ocr_out.latency_ms
             caption_ms = caption_out.latency_ms
-            _emit("ocr", "done", {"ms": ocr_ms, "ocr_preview": (ocr_out.ocr_text or "")[:180]})
-            _emit("vlm", "done", {"ms": caption_ms})
+            _emit(
+                "ocr",
+                "done",
+                {
+                    "ms": ocr_ms,
+                    "ocr_preview": (ocr_out.ocr_text or "")[:180],
+                    "ocr_text": ocr_out.ocr_text or "",
+                    "spatial_hint": ocr_out.spatial_hint or "",
+                },
+            )
+            _emit("vlm", "done", {"ms": caption_ms, "caption_preview": caption_out.caption or ""})
         else:
             # Stage 2: OCR & Reading Order (XY-Cut)
             _emit("ocr", "running")
             t_o0 = time.perf_counter()
             ocr_out = self._ocr_fn(image_bytes, lang=lang)
             ocr_ms = round((time.perf_counter() - t_o0) * 1000.0, 2)
-            _emit("ocr", "done", {"ms": ocr_ms, "ocr_preview": (ocr_out.ocr_text or "")[:180]})
+            _emit(
+                "ocr",
+                "done",
+                {
+                    "ms": ocr_ms,
+                    "ocr_preview": (ocr_out.ocr_text or "")[:180],
+                    "ocr_text": ocr_out.ocr_text or "",
+                    "spatial_hint": ocr_out.spatial_hint or "",
+                },
+            )
+            _check_cancel()
 
             # Stage 3: OCR & Context Grounded VLM Captioning
             _emit("vlm", "running")
             t_c0 = time.perf_counter()
-            caption_out = self._call_caption(
-                image_bytes=image_bytes,
-                mode=mode,
-                ocr_context=ocr_out.ocr_text,
-                page_context=page_context,
-            )
+            try:
+                caption_out = self._call_caption(
+                    image_bytes=image_bytes,
+                    mode=mode,
+                    ocr_context=ocr_out.ocr_text,
+                    page_context=page_context,
+                    on_token=on_token,
+                    cancel_event=cancel_event,
+                )
+            except Exception as exc:
+                if (cancel_event is not None and cancel_event.is_set()) or type(exc).__name__ == "GenerationCancelledError":
+                    raise PipelineCancelledError("Pipeline cancelled during VLM generation.") from exc
+                raise
             caption_ms = round((time.perf_counter() - t_c0) * 1000.0, 2)
-            _emit("vlm", "done", {"ms": caption_ms})
+            _emit("vlm", "done", {"ms": caption_ms, "caption_preview": caption_out.caption or ""})
 
+        _check_cancel()
         # Stage 4: Assistive Narration Formatter & Edge-TTS
         _emit("tts", "running")
         t_s0 = time.perf_counter()

@@ -12,6 +12,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict
 
@@ -21,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from modules.tai.app.gemini_vision import load_env_gemini_key
-from modules.tai.app.registry import PluginRegistry
+from modules.tai.app.registry import PipelineCancelledError, PluginRegistry
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -145,6 +149,171 @@ def get_registry() -> PluginRegistry:
     return _registry
 
 
+def _clean_stream_preview(raw: str) -> str:
+    """Lightly strip raw markdown stars while streaming tokens to keep live preview tidy."""
+    text = re.sub(r"\*\*(.*?)\*\*", r"\1", raw or "")
+    text = text.replace("```", "").strip()
+    return text
+
+
+class _JobStore:
+    """Thread-safe in-memory async job store immune to Cloudflare Tunnel SSE buffering & 100s timeout."""
+
+    def __init__(self, max_jobs: int = 32, ttl_seconds: float = 1800.0) -> None:
+        self._lock = threading.Lock()
+        self._jobs: Dict[str, Dict[str, Any]] = {}
+        self._max_jobs = max_jobs
+        self._ttl_seconds = ttl_seconds
+
+    def _prune_locked(self, now: float) -> None:
+        expired = [
+            jid for jid, rec in self._jobs.items()
+            if rec["status"] != "running" and (now - rec["updated_at"]) > self._ttl_seconds
+        ]
+        for jid in expired:
+            self._jobs.pop(jid, None)
+        while len(self._jobs) > self._max_jobs:
+            oldest = min(self._jobs.items(), key=lambda kv: kv[1]["created_at"])[0]
+            self._jobs.pop(oldest, None)
+
+    def create(self) -> tuple[str, threading.Event]:
+        now = time.perf_counter()
+        job_id = uuid.uuid4().hex[:12]
+        cancel_ev = threading.Event()
+        with self._lock:
+            self._prune_locked(now)
+            self._jobs[job_id] = {
+                "job_id": job_id,
+                "status": "running",
+                "current_step": "quality",
+                "created_at": now,
+                "updated_at": now,
+                "step_started_at": now,
+                "finished_at": None,
+                "stages": {
+                    "quality": {"state": "running", "ms": None},
+                    "ocr": {"state": "idle", "ms": None},
+                    "vlm": {"state": "idle", "ms": None},
+                    "tts": {"state": "idle", "ms": None},
+                },
+                "ocr_preview": "",
+                "ocr_text": "",
+                "spatial_hint": "",
+                "partial_caption": "",
+                "partial_words": 0,
+                "result": None,
+                "error": None,
+                "cancel_event": cancel_ev,
+            }
+        return job_id, cancel_ev
+
+    def on_stage(self, job_id: str, step: str, state: str, payload: Dict[str, Any]) -> None:
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return
+            rec["updated_at"] = now
+            if step in rec["stages"]:
+                rec["stages"][step]["state"] = state
+                if "ms" in payload and payload["ms"] is not None:
+                    rec["stages"][step]["ms"] = payload["ms"]
+            if state == "running":
+                rec["current_step"] = step
+                rec["step_started_at"] = now
+            if step == "ocr" and state == "done":
+                rec["ocr_preview"] = str(payload.get("ocr_preview") or "")
+                rec["ocr_text"] = str(payload.get("ocr_text") or rec["ocr_preview"])
+                rec["spatial_hint"] = str(payload.get("spatial_hint") or "")
+            if step == "vlm" and state == "done":
+                cap = str(payload.get("caption_preview") or "").strip()
+                if cap:
+                    rec["partial_caption"] = cap
+                    rec["partial_words"] = len(cap.split())
+
+    def on_token(self, job_id: str, text: str) -> None:
+        cleaned = _clean_stream_preview(text)
+        if not cleaned:
+            return
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None or rec["status"] != "running":
+                return
+            rec["updated_at"] = now
+            rec["partial_caption"] = cleaned
+            rec["partial_words"] = len(cleaned.split())
+
+    def finish(self, job_id: str, result_dict: Dict[str, Any]) -> None:
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return
+            rec["status"] = "done"
+            rec["updated_at"] = now
+            rec["finished_at"] = now
+            rec["result"] = result_dict
+
+    def fail(self, job_id: str, detail: str) -> None:
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return
+            rec["status"] = "error"
+            rec["updated_at"] = now
+            rec["finished_at"] = now
+            rec["error"] = detail
+
+    def mark_cancelled(self, job_id: str) -> None:
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return
+            rec["status"] = "cancelled"
+            rec["updated_at"] = now
+            rec["finished_at"] = now
+
+    def request_cancel(self, job_id: str) -> bool:
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return False
+            rec["cancel_event"].set()
+            if rec["status"] == "running":
+                rec["status"] = "cancelling"
+            rec["updated_at"] = time.perf_counter()
+            return True
+
+    def snapshot(self, job_id: str) -> Dict[str, Any] | None:
+        now = time.perf_counter()
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None:
+                return None
+            end_t = rec["finished_at"] if rec["finished_at"] is not None else now
+            return {
+                "job_id": rec["job_id"],
+                "status": rec["status"],
+                "current_step": rec["current_step"],
+                "elapsed_ms": round((end_t - rec["created_at"]) * 1000.0, 1),
+                "step_elapsed_ms": round(max(0.0, now - rec["step_started_at"]) * 1000.0, 1),
+                "stages": {k: dict(v) for k, v in rec["stages"].items()},
+                "ocr_preview": rec["ocr_preview"],
+                "ocr_text": rec["ocr_text"],
+                "spatial_hint": rec["spatial_hint"],
+                "partial_caption": rec["partial_caption"],
+                "partial_words": rec["partial_words"],
+                "result": rec["result"],
+                "error": rec["error"],
+            }
+
+
+_job_store = _JobStore()
+
+
 @app.get("/")
 async def serve_index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
@@ -261,6 +430,8 @@ async def describe_image_stream(
             loop.call_soon_threadsafe(queue.put_nowait, None)
 
     async def _event_gen() -> AsyncIterator[str]:
+        # Initial 2KB SSE comment helps flush proxy buffers on Cloudflare / nginx
+        yield ":" + (" " * 2048) + "\n\n"
         fut = loop.run_in_executor(None, _worker)
         try:
             while True:
@@ -281,4 +452,77 @@ async def describe_image_stream(
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
+    )
+
+
+@app.post("/api/jobs")
+async def create_describe_job(
+    file: UploadFile = File(...),
+    mode: str = Form("medium"),
+    speech_rate: float = Form(1.0),
+    lang: str = Form("vi"),
+    page_context: str = Form(""),
+    bypass_quality_gate: bool = Form(False),
+) -> JSONResponse:
+    """Start an asynchronous 4-stage pipeline job (immune to Cloudflare SSE buffering & 100s timeout)."""
+    if mode not in {"concise", "medium", "detailed"}:
+        raise HTTPException(status_code=400, detail="mode must be one of: concise, medium, detailed")
+    if not (0.5 <= speech_rate <= 2.0):
+        raise HTTPException(status_code=400, detail="speech_rate must be between 0.5 and 2.0")
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+
+    reg = get_registry()
+    job_id, cancel_ev = _job_store.create()
+
+    def _run_job() -> None:
+        try:
+            result = reg.run_pipeline(
+                image_bytes=image_bytes,
+                mode=mode,
+                lang=lang,
+                speech_rate=speech_rate,
+                page_context=page_context,
+                bypass_quality_gate=bypass_quality_gate,
+                on_stage=lambda step, st, payload: _job_store.on_stage(job_id, step, st, payload),
+                on_token=lambda txt: _job_store.on_token(job_id, txt),
+                cancel_event=cancel_ev,
+            )
+            if cancel_ev.is_set():
+                _job_store.mark_cancelled(job_id)
+            else:
+                _job_store.finish(job_id, result.to_dict())
+        except PipelineCancelledError:
+            _job_store.mark_cancelled(job_id)
+        except Exception as exc:
+            if cancel_ev.is_set():
+                _job_store.mark_cancelled(job_id)
+            else:
+                _job_store.fail(job_id, str(exc))
+
+    threading.Thread(target=_run_job, daemon=True).start()
+    return JSONResponse(
+        content={"job_id": job_id, "status": "running"},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/jobs/{job_id}")
+async def get_describe_job(job_id: str) -> JSONResponse:
+    snap = _job_store.snapshot(job_id)
+    if snap is None:
+        raise HTTPException(status_code=404, detail="Job not found or expired.")
+    return JSONResponse(content=snap, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_describe_job(job_id: str) -> JSONResponse:
+    ok = _job_store.request_cancel(job_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Job not found or expired.")
+    return JSONResponse(
+        content={"job_id": job_id, "status": "cancelling"},
+        headers={"Cache-Control": "no-store"},
     )
