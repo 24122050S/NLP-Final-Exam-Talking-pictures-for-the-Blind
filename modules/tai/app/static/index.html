@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body>
   <a href="#main" class="skip-link">Chuyển tới nội dung chính</a>
@@ -102,6 +102,14 @@
                 <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
               </svg>
               <span id="zoom-label">1.0×</span>
+            </button>
+            <button id="expand-btn" type="button" class="stage-btn" aria-label="Xem ảnh toàn màn hình" title="Xem toàn màn hình">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
             </button>
             <button id="change-file-btn" type="button" class="stage-btn">Đổi ảnh</button>
             <button id="clear-file-btn" type="button" class="stage-btn stage-btn-danger" aria-label="Xóa ảnh đang chọn">Xóa</button>
@@ -339,6 +347,9 @@
                 <span>.txt</span>
               </button>
             </div>
+            <div class="read-progress-track" aria-hidden="true">
+              <div id="read-progress-fill" class="read-progress-fill"></div>
+            </div>
           </header>
 
           <!-- Empty Editorial Onboarding Guide -->
@@ -361,7 +372,7 @@
             </ol>
           </div>
 
-          <!-- Live GPU Processing & Real-Time Token Streaming Panel -->
+          <!-- Refined Archival Processing Chamber (Zero Raw Draft Text) -->
           <div id="spoken-loading" class="folio-loading hidden" data-stage="quality" aria-busy="true" aria-live="polite">
             <div class="loading-head">
               <div class="loading-meta">
@@ -374,30 +385,48 @@
                 </div>
               </div>
               <div class="loading-right">
-                <span id="loading-word-pill" class="loading-word-pill mono hidden">0 từ</span>
+                <span id="loading-pct-pill" class="loading-pct-pill mono">10%</span>
                 <span id="loading-elapsed" class="loading-timer mono">00:00</span>
                 <button id="cancel-btn" type="button" class="tool-btn tool-btn-danger">Hủy</button>
               </div>
             </div>
-            <div id="loading-ocr-preview" class="loading-ocr hidden"></div>
-            <div id="loading-stream-wrap" class="stream-wrap hidden">
-              <p class="stream-text"><span id="loading-stream-text"></span><span class="stream-caret" aria-hidden="true"></span></p>
-            </div>
-            <div id="loading-tts-wave" class="tts-wave-banner hidden" aria-hidden="true">
-              <div class="tts-bars"><span></span><span></span><span></span><span></span><span></span></div>
-              <span>Đang tổng hợp giọng đọc tiếng Việt (Edge-TTS)… Bạn có thể đọc trước nội dung phía trên.</span>
-            </div>
-            <div id="loading-skeleton" class="loading-skeleton" aria-hidden="true">
-              <div class="skel-line w-92"></div>
-              <div class="skel-line w-100"></div>
-              <div class="skel-line w-85"></div>
-              <div class="skel-line w-96"></div>
-              <div class="skel-line w-64"></div>
+
+            <div class="chamber-body">
+              <div class="chamber-emblem" aria-hidden="true">
+                <div class="chamber-ring chamber-ring-outer"></div>
+                <div class="chamber-ring chamber-ring-inner"></div>
+                <div class="chamber-bars">
+                  <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <ol id="loading-milestones" class="chamber-milestones">
+                <li data-mstep="quality" data-state="running">
+                  <span class="m-dot" aria-hidden="true"></span>
+                  <span class="m-label">Kiểm định độ nét &amp; ánh sáng tư liệu</span>
+                  <span class="m-time mono">Đang chạy</span>
+                </li>
+                <li data-mstep="ocr" data-state="idle">
+                  <span class="m-dot" aria-hidden="true"></span>
+                  <span class="m-label">Trích xuất chữ Việt (OCR &amp; bố cục XY-Cut)</span>
+                  <span class="m-time mono">Chờ</span>
+                </li>
+                <li data-mstep="vlm" data-state="idle">
+                  <span class="m-dot" aria-hidden="true"></span>
+                  <span class="m-label">Biên soạn &amp; kiểm chứng mô tả lịch sử (VLM)</span>
+                  <span class="m-time mono">Chờ</span>
+                </li>
+                <li data-mstep="tts" data-state="idle">
+                  <span class="m-dot" aria-hidden="true"></span>
+                  <span class="m-label">Tổng hợp giọng đọc tiếng Việt (Edge-TTS)</span>
+                  <span class="m-time mono">Chờ</span>
+                </li>
+              </ol>
             </div>
           </div>
 
           <!-- Active Synchronized Reading Body -->
           <div id="spoken" class="spoken-text hidden" aria-label="Nội dung mô tả có thể nhấn từng câu để đọc"></div>
+          <div id="entity-chips" class="entity-chips hidden" aria-label="Mốc lịch sử và thực thể nổi bật"></div>
           <p id="spoken-tip" class="spoken-tip hidden">Nhấn vào bất kỳ câu nào phía trên để nghe lại từ câu đó.</p>
         </article>
 
@@ -615,6 +644,23 @@
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=12"></script>
+  <!-- ============ FULL-SCREEN ARCHIVAL LIGHTBOX ============ -->
+  <dialog id="lightbox-dialog" class="lightbox-dialog" aria-labelledby="lightbox-title">
+    <div class="lightbox-bar">
+      <div class="lightbox-meta">
+        <strong id="lightbox-title">Tư liệu lịch sử</strong>
+        <span id="lightbox-dims" class="mono"></span>
+      </div>
+      <div class="lightbox-actions">
+        <button id="lightbox-zoom" type="button" class="stage-btn" aria-pressed="false">Phóng to 1.8×</button>
+        <button id="lightbox-close" type="button" class="stage-btn">Đóng (Esc)</button>
+      </div>
+    </div>
+    <div id="lightbox-canvas" class="lightbox-canvas">
+      <img id="lightbox-img" alt="Xem phóng to tư liệu lịch sử" />
+    </div>
+  </dialog>
+
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

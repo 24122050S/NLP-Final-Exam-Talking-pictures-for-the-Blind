@@ -60,6 +60,7 @@
     stageTools: $("stage-tools"),
     zoomBtn: $("zoom-btn"),
     zoomLabel: $("zoom-label"),
+    expandBtn: $("expand-btn"),
     changeFile: $("change-file-btn"),
     clearFile: $("clear-file-btn"),
     samplesSection: $("samples-section"),
@@ -76,6 +77,7 @@
 
     // Right Folio
     stepperProgress: $("stepper-progress"),
+    readProgressFill: $("read-progress-fill"),
     status: $("status"),
     statusIcon: $("status-icon"),
     statusText: $("status-text"),
@@ -88,16 +90,22 @@
     loadingVisual: $("loading-visual"),
     loadingStage: $("loading-stage"),
     loadingSub: $("loading-sub"),
-    loadingWordPill: $("loading-word-pill"),
+    loadingPctPill: $("loading-pct-pill"),
     loadingElapsed: $("loading-elapsed"),
-    loadingOcrPreview: $("loading-ocr-preview"),
-    loadingStreamWrap: $("loading-stream-wrap"),
-    loadingStreamText: $("loading-stream-text"),
-    loadingTtsWave: $("loading-tts-wave"),
-    loadingSkeleton: $("loading-skeleton"),
+    loadingMilestones: $("loading-milestones"),
     cancelBtn: $("cancel-btn"),
     spoken: $("spoken"),
+    entityChips: $("entity-chips"),
     spokenTip: $("spoken-tip"),
+
+    // Lightbox
+    lightbox: $("lightbox-dialog"),
+    lightboxTitle: $("lightbox-title"),
+    lightboxDims: $("lightbox-dims"),
+    lightboxImg: $("lightbox-img"),
+    lightboxCanvas: $("lightbox-canvas"),
+    lightboxZoom: $("lightbox-zoom"),
+    lightboxClose: $("lightbox-close"),
     resultMeta: $("result-meta"),
     ocr: $("ocr"),
     copyOcr: $("copy-ocr-btn"),
@@ -177,9 +185,27 @@
   const STEP_LABEL_IDS = { quality: "st-q", ocr: "st-o", vlm: "st-c", tts: "st-t" };
 
   function setStepperProgress(pct) {
-    if (!el.stepperProgress) return;
     const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-    el.stepperProgress.style.width = `${clamped.toFixed(1)}%`;
+    if (el.stepperProgress) el.stepperProgress.style.width = `${clamped.toFixed(1)}%`;
+    if (el.loadingPctPill) el.loadingPctPill.textContent = `${Math.round(clamped)}%`;
+  }
+
+  function setMilestoneState(step, st, timeLabel) {
+    if (!el.loadingMilestones) return;
+    const item = el.loadingMilestones.querySelector(`li[data-mstep="${step}"]`);
+    if (!item) return;
+    if (st) item.dataset.state = st;
+    if (timeLabel !== undefined) {
+      const t = item.querySelector(".m-time");
+      if (t) t.textContent = timeLabel;
+    }
+  }
+
+  function resetMilestones() {
+    setMilestoneState("quality", "idle", "Chờ");
+    setMilestoneState("ocr", "idle", "Chờ");
+    setMilestoneState("vlm", "idle", "Chờ");
+    setMilestoneState("tts", "idle", "Chờ");
   }
 
   /* ---------- Utilities ---------- */
@@ -243,6 +269,7 @@
   function setBusyUI(isBusy) {
     el.readIcon.innerHTML = isBusy ? ICONS.busy : ICONS.speaker;
     el.readLabel.textContent = isBusy ? "Đang phân tích…" : "Phân tích & Đọc mô tả";
+    el.read.classList.remove("is-reanalyze");
     el.read.disabled = isBusy || !state.source;
     if (el.scannerHud) el.scannerHud.classList.toggle("hidden", !isBusy);
     el.spokenLoading.classList.toggle("hidden", !isBusy);
@@ -252,17 +279,8 @@
     if (isBusy) {
       el.spokenEmpty.classList.add("hidden");
       el.spoken.classList.add("hidden");
+      el.entityChips.classList.add("hidden");
       el.spokenTip.classList.add("hidden");
-      el.loadingOcrPreview.classList.add("hidden");
-      el.loadingOcrPreview.textContent = "";
-      el.loadingStreamWrap.classList.add("hidden");
-      el.loadingStreamText.textContent = "";
-      el.loadingTtsWave.classList.add("hidden");
-      el.loadingWordPill.classList.add("hidden");
-      el.loadingWordPill.textContent = "0 từ";
-      el.loadingSkeleton.classList.remove("hidden");
-      const caret = el.loadingStreamWrap.querySelector(".stream-caret");
-      if (caret) caret.classList.remove("hidden");
 
       state.runStartMs = Date.now();
       state.stepStartMs = state.runStartMs;
@@ -277,10 +295,12 @@
         el.loadingElapsed.textContent = `${mm}:${ss}`;
         if (state.activeStep && STEP_LABEL_IDS[state.activeStep]) {
           const stepSec = Math.max(0, (now - state.stepStartMs) / 1000);
+          const secStr = stepSec < 60 ? `${stepSec.toFixed(1)} s` : formatDuration(stepSec * 1000);
           const lbl = $(STEP_LABEL_IDS[state.activeStep]);
           const stepNode = document.querySelector(`.p-step[data-step="${state.activeStep}"]`);
           if (lbl && stepNode && stepNode.dataset.state === "running") {
-            lbl.textContent = stepSec < 60 ? `${stepSec.toFixed(1)} s` : formatDuration(stepSec * 1000);
+            lbl.textContent = secStr;
+            setMilestoneState(state.activeStep, "running", secStr);
           }
         }
       }, 200);
@@ -293,13 +313,17 @@
       const hasText = state.sentences.length > 0;
       el.spokenEmpty.classList.toggle("hidden", hasText);
       el.spoken.classList.toggle("hidden", !hasText);
+      el.entityChips.classList.toggle("hidden", !hasText || !el.entityChips.childElementCount);
       el.spokenTip.classList.toggle("hidden", !hasText);
     }
   }
 
   function prepareForNewRun() {
-    // Clear stale metadata, OCR, and latency values from any previous image
+    // Clear stale metadata, OCR, chips, and latency values from any previous image
     el.resultMeta.innerHTML = "";
+    el.entityChips.innerHTML = "";
+    el.entityChips.classList.add("hidden");
+    if (el.readProgressFill) el.readProgressFill.style.width = "0%";
     el.ocr.textContent = "Đang chờ tầng OCR & XY-Cut…";
     el.ocr.classList.add("is-empty");
     el.copyOcr.disabled = true;
@@ -307,6 +331,7 @@
     el.hint.classList.add("hidden");
     state.liveStages = { quality: 0, ocr: 0, vlm: 0, tts: 0 };
     state.ocrHydrated = false;
+    resetMilestones();
     resetLatency();
     setStepperProgress(6);
   }
@@ -485,6 +510,7 @@
       const clamped = Math.max(0, Math.min(100, pct));
       el.audioSeek.value = String(clamped.toFixed(1));
       el.audioSeek.style.setProperty("--seek-pct", `${clamped.toFixed(1)}%`);
+      if (el.readProgressFill) el.readProgressFill.style.width = `${clamped.toFixed(1)}%`;
       if (curLabel !== undefined) el.audioTimeCur.textContent = curLabel;
       if (durLabel !== undefined) el.audioTimeDur.textContent = durLabel;
     }
@@ -738,6 +764,8 @@
 
     highlightSampleCard(sampleId);
     el.read.disabled = false;
+    el.readLabel.textContent = "Phân tích & Đọc mô tả";
+    el.read.classList.remove("is-reanalyze");
     hideBanners();
     resetStepper();
     setStatus(`Đã nạp “${title}”. Nhấn “Phân tích & Đọc mô tả” hoặc phím D để nghe.`, "info");
@@ -768,11 +796,16 @@
 
     highlightSampleCard(null);
     el.read.disabled = true;
+    el.readLabel.textContent = "Phân tích & Đọc mô tả";
+    el.read.classList.remove("is-reanalyze");
     el.copy.disabled = true;
     el.download.disabled = true;
     el.resultMeta.innerHTML = "";
     el.spoken.innerHTML = "";
     el.spoken.classList.add("hidden");
+    el.entityChips.innerHTML = "";
+    el.entityChips.classList.add("hidden");
+    if (el.readProgressFill) el.readProgressFill.style.width = "0%";
     el.spokenTip.classList.add("hidden");
     el.spokenEmpty.classList.remove("hidden");
     el.ocr.textContent = "Chưa có dữ liệu nhận diện chữ.";
@@ -997,27 +1030,6 @@
       el.hint.textContent = `Bố cục không gian: ${spatialHint.trim()}`;
       el.hint.classList.remove("hidden");
     }
-    if (clean) {
-      el.loadingOcrPreview.textContent = `Đã nhận diện chữ OCR: “${clean.slice(0, 180)}”`;
-      el.loadingOcrPreview.classList.remove("hidden");
-    }
-  }
-
-  function updateLiveStreamText(partialCaption, partialWords, isTtsStage) {
-    const clean = (partialCaption || "").trim();
-    if (clean) {
-      el.loadingSkeleton.classList.add("hidden");
-      el.loadingStreamWrap.classList.remove("hidden");
-      el.loadingStreamText.textContent = clean;
-      const wc = partialWords || countWords(clean);
-      if (wc > 0) {
-        el.loadingWordPill.textContent = isTtsStage ? `${wc} từ` : `${wc} từ…`;
-        el.loadingWordPill.classList.remove("hidden");
-      }
-    }
-    const caret = el.loadingStreamWrap.querySelector(".stream-caret");
-    if (caret) caret.classList.toggle("hidden", !!isTtsStage);
-    el.loadingTtsWave.classList.toggle("hidden", !isTtsStage);
   }
 
   function handleStageEvent(ev) {
@@ -1031,8 +1043,8 @@
     };
     if (st === "running") {
       setStepperState({ [step]: { state: "running", label: "0.0 s" } });
+      setMilestoneState(step, "running", "0.0 s");
       setActiveStageVisuals(step);
-      if (step === "tts") updateLiveStreamText(el.loadingStreamText.textContent, 0, true);
       if (progressMap[step]?.running) setStepperProgress(progressMap[step].running);
     } else if (st === "done" || st === "rejected") {
       const dur = ev.ms !== undefined && ev.ms !== null ? formatDuration(ev.ms) : "Xong";
@@ -1043,12 +1055,12 @@
           title: ev.ms !== undefined && ev.ms !== null ? `${Number(ev.ms).toFixed(1)} ms` : "",
         },
       });
+      setMilestoneState(step, st, dur);
       if (ev.ms !== undefined && ev.ms !== null && step in state.liveStages) {
         state.liveStages[step] = Number(ev.ms);
         updateLiveLatencyBars();
       }
       if (step === "ocr") hydrateLiveOcr(ev.ocr_text || ev.ocr_preview || "", ev.spatial_hint || "");
-      if (step === "vlm" && ev.caption_preview) updateLiveStreamText(ev.caption_preview, 0, false);
       if (progressMap[step]?.[st]) setStepperProgress(progressMap[step][st]);
     }
   }
@@ -1067,6 +1079,7 @@
             title: info.ms !== undefined && info.ms !== null ? `${Number(info.ms).toFixed(1)} ms` : "",
           },
         });
+        setMilestoneState(k, info.state, dur);
         if (info.ms !== undefined && info.ms !== null) {
           state.liveStages[k] = Number(info.ms);
         }
@@ -1075,6 +1088,7 @@
         const curState = stepEl ? stepEl.dataset.state : "idle";
         if (curState !== "running") {
           setStepperState({ [k]: { state: "running", label: "0.0 s" } });
+          setMilestoneState(k, "running", "0.0 s");
         }
       }
     });
@@ -1089,12 +1103,7 @@
       setActiveStageVisuals(cur);
     }
 
-    const isTts = cur === "tts" || (stages.tts && stages.tts.state === "running");
-    if (snap.partial_caption || isTts) {
-      updateLiveStreamText(snap.partial_caption || "", snap.partial_words || 0, isTts);
-    }
-
-    // Smooth continuous progress rail calculation
+    // Smooth continuous progress rail (driven by GPU telemetry without showing raw draft text)
     let pct = 10;
     if (stages.tts?.state === "done") pct = 100;
     else if (stages.tts?.state === "running") pct = 92;
@@ -1290,14 +1299,69 @@
     el.resultMeta.innerHTML = pills.join("");
   }
 
+  function renderEntityChips(text) {
+    if (!el.entityChips) return;
+    el.entityChips.innerHTML = "";
+    const src = (text || "").trim();
+    if (!src) {
+      el.entityChips.classList.add("hidden");
+      return;
+    }
+    const items = [];
+    const seen = new Set();
+    const push = (label, isYear) => {
+      const key = label.toLowerCase();
+      if (!label || seen.has(key) || items.length >= 6) return;
+      seen.add(key);
+      items.push({ label, isYear });
+    };
+
+    // 1. Historical eras & years (e.g. năm 40, 1077, thế kỉ X)
+    const yearMatches = src.match(/(?:năm\s+\d{2,4}(?:\s*(?:TCN|SCN|sau Công nguyên|trước Công nguyên))?|thế\s+k[ỉỷ]\s+[IVX\d]+|\b1[0-9]{3}\b|\b20[0-2][0-9]\b)/gi) || [];
+    yearMatches.slice(0, 3).forEach((m) => push(m.trim(), true));
+
+    // 2. Vietnamese multi-word capitalized historical names & places (full Unicode boundary aware)
+    const stopStarts = /^(Hình|Bản|Khu|Các|Đây|Phía|Trên|Một|Trong|Người|Bối|Ánh|Trang|Màu|Ở|Khi|Với|Những|Sau|Trước|Nhấn|Từ|Còn|Và)(?:\s|$)/;
+    const properRe = /(?<![.!?]\s)(?<![\p{L}\p{N}])(\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+){1,3})(?![\p{L}\p{N}])/gu;
+    let m;
+    while ((m = properRe.exec(src)) !== null && items.length < 6) {
+      const cand = m[1].trim();
+      if (cand.length >= 5 && !stopStarts.test(cand)) push(cand, false);
+    }
+
+    if (!items.length) {
+      el.entityChips.classList.add("hidden");
+      return;
+    }
+    items.forEach(({ label, isYear }) => {
+      const span = document.createElement("span");
+      span.className = isYear ? "entity-chip entity-chip-year mono" : "entity-chip";
+      span.textContent = label;
+      el.entityChips.appendChild(span);
+    });
+    el.entityChips.classList.remove("hidden");
+  }
+
+  function markNeedsReanalyze() {
+    state.resultReadyForCurrent = false;
+    if (state.lastResult && state.source && !state.busy) {
+      const modeName = MODE_LABELS[getMode()] || getMode();
+      el.readLabel.textContent = `Phân tích lại (${modeName})`;
+      el.read.classList.add("is-reanalyze");
+    }
+  }
+
   function render(d, autoSpeak = false, saveToHistory = true) {
     state.lastResult = d;
     state.resultReadyForCurrent = true;
+    el.readLabel.textContent = "Phân tích & Đọc mô tả";
+    el.read.classList.remove("is-reanalyze");
     const lat = d.latency || {};
     renderLatency(lat);
 
     const spokenText = (d.speech && d.speech.spoken_text) || "";
     renderSpokenSentences(spokenText, saveToHistory);
+    renderEntityChips(spokenText);
     renderResultMeta(d, spokenText);
 
     const ocrText = d.ocr && d.ocr.ocr_text ? d.ocr.ocr_text : "";
@@ -1387,7 +1451,7 @@
   document.querySelectorAll(".ctx-chip[data-preset]").forEach((chip) => {
     chip.addEventListener("click", () => {
       el.pageContext.value = chip.dataset.preset || "";
-      state.resultReadyForCurrent = false;
+      markNeedsReanalyze();
       updateContextDot();
       el.pageContext.focus();
     });
@@ -1396,7 +1460,7 @@
   if (el.contextClear) {
     el.contextClear.addEventListener("click", () => {
       el.pageContext.value = "";
-      state.resultReadyForCurrent = false;
+      markNeedsReanalyze();
       updateContextDot();
     });
   }
@@ -1422,16 +1486,50 @@
   });
 
   el.pageContext.addEventListener("input", () => {
-    state.resultReadyForCurrent = false;
+    markNeedsReanalyze();
     updateContextDot();
   });
 
   document.querySelectorAll('input[name="mode"]').forEach((r) =>
     r.addEventListener("change", () => {
-      state.resultReadyForCurrent = false;
-      if (state.lastResult && state.source) run(false, false);
+      markNeedsReanalyze();
     })
   );
+
+  /* ---------- Full-Screen Archival Lightbox ---------- */
+  function openLightbox() {
+    if (!state.source || !el.lightbox || el.lightbox.open) return;
+    el.lightboxTitle.textContent = state.source.title || "Tư liệu lịch sử";
+    el.lightboxDims.textContent = el.fileDims.textContent || "";
+    el.lightboxImg.src = state.source.previewUrl;
+    el.lightboxCanvas.classList.remove("is-zoomed");
+    el.lightboxZoom.setAttribute("aria-pressed", "false");
+    el.lightboxZoom.textContent = "Phóng to 1.8×";
+    if (el.lightbox.showModal) el.lightbox.showModal();
+    else el.lightbox.setAttribute("open", "");
+  }
+
+  function closeLightbox() {
+    if (!el.lightbox || !el.lightbox.open) return;
+    if (el.lightbox.close) el.lightbox.close();
+    else el.lightbox.removeAttribute("open");
+  }
+
+  if (el.expandBtn) el.expandBtn.addEventListener("click", openLightbox);
+  if (el.preview) el.preview.addEventListener("click", () => { if (!state.busy) openLightbox(); });
+  if (el.lightboxClose) el.lightboxClose.addEventListener("click", closeLightbox);
+  if (el.lightboxZoom) {
+    el.lightboxZoom.addEventListener("click", () => {
+      const z = el.lightboxCanvas.classList.toggle("is-zoomed");
+      el.lightboxZoom.setAttribute("aria-pressed", String(z));
+      el.lightboxZoom.textContent = z ? "Thu gọn 1.0×" : "Phóng to 1.8×";
+    });
+  }
+  if (el.lightbox) {
+    el.lightbox.addEventListener("click", (e) => {
+      if (e.target === el.lightbox) closeLightbox();
+    });
+  }
 
   el.rate.addEventListener("input", syncRateUI);
   el.rate.addEventListener("change", () => {
