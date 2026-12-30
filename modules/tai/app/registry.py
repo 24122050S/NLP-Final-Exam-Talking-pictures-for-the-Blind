@@ -96,6 +96,7 @@ class PluginRegistry:
             "caption_vlm": "mock",
             "tts": "mock",
         }
+        self.adapter_name: Optional[str] = None
 
         if self.use_real_plugins:
             self._load_real_plugins()
@@ -142,6 +143,7 @@ class PluginRegistry:
             backbones = {"Qwen/Qwen2.5-VL-3B-Instruct": "qwen25vl", "Qwen/Qwen2-VL-2B-Instruct": "qwen2vl"}
             if model_id not in backbones or not (folder / "adapter_model.safetensors").is_file():
                 raise ValueError("BAN_ADAPTER_PATH must point to a complete E2 or E3 adapter")
+            self.adapter_name = folder.name
             options.update({"backend": backbones[model_id], "adapter_path": str(folder.resolve())})
         try:
             from modules.ban import caption_plugin as ban_mod
@@ -226,8 +228,16 @@ class PluginRegistry:
         page_context: str = "",
         bypass_quality_gate: bool = False,
         gemini_api_key: str = "",
+        on_stage: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
     ) -> PipelineResult:
         """Execute full 4-stage pipeline: QualityGate -> OCR -> Grounded VLM -> TTS."""
+        def _emit(step: str, status: str, payload: Optional[Dict[str, Any]] = None) -> None:
+            if on_stage is not None:
+                try:
+                    on_stage(step, status, payload or {})
+                except Exception:
+                    pass
+
         t_start = time.perf_counter()
         audio_mime = "audio/mpeg" if self.active_plugins["tts"] == "real" else "audio/wav"
         effective_gemini_key = (gemini_api_key or "").strip() or load_env_gemini_key()
@@ -235,11 +245,13 @@ class PluginRegistry:
         effective_mode = "gemini" if use_gemini else self.mode_label
 
         # Stage 1: Quality Gate
+        _emit("quality", "running")
         t_q0 = time.perf_counter()
         quality_out = self._quality_fn(image_bytes)
         quality_ms = round((time.perf_counter() - t_q0) * 1000.0, 2)
 
         if not quality_out.is_usable and not bypass_quality_gate:
+            _emit("quality", "rejected", {"ms": quality_ms})
             # Short-circuit directly to voice warning guidance (ROADMAP Section 1.2)
             warn_caption = CaptionOutput(
                 caption=quality_out.guidance_text,
@@ -247,6 +259,7 @@ class PluginRegistry:
                 is_uncertain=False,
                 latency_ms=0.0,
             )
+            _emit("tts", "running")
             t_s0 = time.perf_counter()
             speech_out = self._call_tts(
                 caption_out=warn_caption,
@@ -256,6 +269,7 @@ class PluginRegistry:
                 verbosity_mode="concise",
             )
             tts_ms = round((time.perf_counter() - t_s0) * 1000.0, 2)
+            _emit("tts", "done", {"ms": tts_ms})
             total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
             return PipelineResult(
                 status="quality_rejected",
@@ -274,8 +288,12 @@ class PluginRegistry:
                 ),
             )
 
+        _emit("quality", "done", {"ms": quality_ms})
+
         if use_gemini:
             # Real cloud vision OCR + Captioning via Gemini Vision API
+            _emit("ocr", "running")
+            _emit("vlm", "running")
             ocr_out, caption_out = describe_with_gemini_vision(
                 image_bytes=image_bytes,
                 api_key=effective_gemini_key,
@@ -284,13 +302,18 @@ class PluginRegistry:
             )
             ocr_ms = ocr_out.latency_ms
             caption_ms = caption_out.latency_ms
+            _emit("ocr", "done", {"ms": ocr_ms, "ocr_preview": (ocr_out.ocr_text or "")[:180]})
+            _emit("vlm", "done", {"ms": caption_ms})
         else:
             # Stage 2: OCR & Reading Order (XY-Cut)
+            _emit("ocr", "running")
             t_o0 = time.perf_counter()
             ocr_out = self._ocr_fn(image_bytes, lang=lang)
             ocr_ms = round((time.perf_counter() - t_o0) * 1000.0, 2)
+            _emit("ocr", "done", {"ms": ocr_ms, "ocr_preview": (ocr_out.ocr_text or "")[:180]})
 
             # Stage 3: OCR & Context Grounded VLM Captioning
+            _emit("vlm", "running")
             t_c0 = time.perf_counter()
             caption_out = self._call_caption(
                 image_bytes=image_bytes,
@@ -299,8 +322,10 @@ class PluginRegistry:
                 page_context=page_context,
             )
             caption_ms = round((time.perf_counter() - t_c0) * 1000.0, 2)
+            _emit("vlm", "done", {"ms": caption_ms})
 
         # Stage 4: Assistive Narration Formatter & Edge-TTS
+        _emit("tts", "running")
         t_s0 = time.perf_counter()
         speech_out = self._call_tts(
             caption_out=caption_out,
@@ -310,6 +335,7 @@ class PluginRegistry:
             verbosity_mode=mode,
         )
         tts_ms = round((time.perf_counter() - t_s0) * 1000.0, 2)
+        _emit("tts", "done", {"ms": tts_ms})
 
         total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
         return PipelineResult(

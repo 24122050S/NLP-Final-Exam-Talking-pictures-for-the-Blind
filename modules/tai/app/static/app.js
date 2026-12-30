@@ -66,6 +66,7 @@
     contextToggle: $("context-toggle"),
     contextPanel: $("context-panel"),
     contextDot: $("context-dot"),
+    contextClear: $("context-clear"),
     pageContext: $("page-context"),
     read: $("read-btn"),
     readIcon: $("read-btn-icon"),
@@ -80,10 +81,17 @@
     rejectedText: $("rejected-text"),
     force: $("force-btn"),
     spokenEmpty: $("spoken-empty"),
+    spokenLoading: $("spoken-loading"),
+    loadingStage: $("loading-stage"),
+    loadingSub: $("loading-sub"),
+    loadingElapsed: $("loading-elapsed"),
+    loadingOcrPreview: $("loading-ocr-preview"),
+    cancelBtn: $("cancel-btn"),
     spoken: $("spoken"),
     spokenTip: $("spoken-tip"),
     resultMeta: $("result-meta"),
     ocr: $("ocr"),
+    copyOcr: $("copy-ocr-btn"),
     hint: $("hint"),
     fontDec: $("font-dec"),
     fontInc: $("font-inc"),
@@ -100,9 +108,12 @@
     replay: $("replay-btn"),
     stop: $("stop-btn"),
     audioStateLabel: $("audio-state-label"),
+    audioSubSep: $("audio-sub-sep"),
     audioEngineLabel: $("audio-engine-label"),
-    progressFill: $("audio-progress-fill"),
-    progressText: $("audio-progress-text"),
+    audioSeek: $("audio-seek"),
+    audioTimeCur: $("audio-time-cur"),
+    audioTimeDur: $("audio-time-dur"),
+    downloadAudio: $("download-audio-btn"),
     rate: $("rate"),
     rateVal: $("rate-val"),
   };
@@ -110,15 +121,29 @@
   const state = {
     source: null,          // { file, title, previewUrl, sampleId? }
     busy: false,
+    abortCtrl: null,
+    elapsedTimer: null,
+    runStartMs: 0,
     objectUrl: null,
     lastResult: null,
     resultReadyForCurrent: false,
     samples: [],
     history: [],           // session reading archive
     sentences: [],
+    sentenceBounds: [],    // normalized [0..1] start/end bounds for MP3 sync
+    audioBase64: null,
+    audioMime: null,
     zoomed: false,
     copyTimer: null,
+    copyOcrTimer: null,
     lastFocus: null,
+  };
+
+  const STAGE_TITLES = {
+    quality: ["Đang kiểm định chất lượng ảnh…", "Kiểm tra độ nét, độ sáng và độ phân giải trên CPU"],
+    ocr: ["Đang trích xuất chữ tiếng Việt (OCR & XY-Cut)…", "Nhận dạng chữ có dấu và sắp xếp đúng thứ tự cột"],
+    vlm: ["Đang tạo mô tả lịch sử bằng VLM…", "Mô hình ngôn ngữ thị giác đang phân tích ảnh và ngữ cảnh"],
+    tts: ["Đang tổng hợp giọng đọc tiếng Việt…", "Chuẩn hóa thuật ngữ lịch sử và tạo tệp âm thanh Edge-TTS"],
   };
 
   /* ---------- Utilities ---------- */
@@ -130,7 +155,19 @@
 
   const getMode = () => (document.querySelector('input[name="mode"]:checked') || {}).value || "medium";
   const getRate = () => parseFloat(el.rate.value) || 1;
-  const ms = (v) => `${Number(v ?? 0).toFixed(1)} ms`;
+
+  function formatDuration(v) {
+    const n = Number(v ?? 0);
+    if (!Number.isFinite(n) || n <= 0) return "0 ms";
+    if (n < 1000) return `${n.toFixed(1)} ms`;
+    const s = n / 1000;
+    if (s < 60) return `${s.toFixed(1)} s`;
+    const mins = Math.floor(s / 60);
+    const rem = Math.round(s % 60);
+    return rem === 60 ? `${mins + 1}p 0s` : `${mins}p ${rem}s`;
+  }
+
+  const ms = formatDuration;
 
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "";
@@ -172,6 +209,32 @@
     el.readLabel.textContent = isBusy ? "Đang phân tích…" : "Phân tích & Đọc mô tả";
     el.read.disabled = isBusy || !state.source;
     el.scanLine.classList.toggle("hidden", !isBusy);
+    el.spokenLoading.classList.toggle("hidden", !isBusy);
+    if (isBusy) {
+      el.spokenEmpty.classList.add("hidden");
+      el.spoken.classList.add("hidden");
+      el.spokenTip.classList.add("hidden");
+      el.loadingOcrPreview.classList.add("hidden");
+      el.loadingOcrPreview.textContent = "";
+      state.runStartMs = Date.now();
+      el.loadingElapsed.textContent = "00:00";
+      if (state.elapsedTimer) clearInterval(state.elapsedTimer);
+      state.elapsedTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - state.runStartMs) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        el.loadingElapsed.textContent = `${mm}:${ss}`;
+      }, 500);
+    } else {
+      if (state.elapsedTimer) {
+        clearInterval(state.elapsedTimer);
+        state.elapsedTimer = null;
+      }
+      const hasText = state.sentences.length > 0;
+      el.spokenEmpty.classList.toggle("hidden", hasText);
+      el.spoken.classList.toggle("hidden", !hasText);
+      el.spokenTip.classList.toggle("hidden", !hasText);
+    }
   }
 
   function hideBanners() {
@@ -184,27 +247,53 @@
     Object.entries(states).forEach(([key, cfg]) => {
       const node = document.querySelector(`.p-step[data-step="${key}"]`);
       if (node && cfg.state) node.dataset.state = cfg.state;
-      if (map[key] && cfg.label !== undefined) $(map[key]).textContent = cfg.label;
+      if (map[key] && cfg.label !== undefined) {
+        const labelEl = $(map[key]);
+        labelEl.textContent = cfg.label;
+        if (cfg.title !== undefined) labelEl.title = cfg.title;
+      }
     });
   }
 
   function resetStepper() {
     setStepperState({
-      quality: { state: "idle", label: "Chờ" },
-      ocr: { state: "idle", label: "Chờ" },
-      vlm: { state: "idle", label: "Chờ" },
-      tts: { state: "idle", label: "Chờ" },
+      quality: { state: "idle", label: "Chờ", title: "" },
+      ocr: { state: "idle", label: "Chờ", title: "" },
+      vlm: { state: "idle", label: "Chờ", title: "" },
+      tts: { state: "idle", label: "Chờ", title: "" },
     });
   }
 
+  let _lastActiveSentence = -1;
   function highlightSentence(activeIdx) {
+    if (activeIdx === _lastActiveSentence) return;
+    _lastActiveSentence = activeIdx;
+    let activeSpan = null;
     el.spoken.querySelectorAll(".spoken-sentence").forEach((span) => {
-      span.classList.toggle("is-active", Number(span.dataset.idx) === activeIdx);
+      const isAct = Number(span.dataset.idx) === activeIdx;
+      span.classList.toggle("is-active", isAct);
+      if (isAct) activeSpan = span;
+    });
+    if (activeSpan) {
+      activeSpan.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
+
+  function computeSentenceBounds(sentences) {
+    const weights = sentences.map((s) => Math.max(8, s.length + (/[.!?。]$/.test(s) ? 10 : 4)));
+    const total = weights.reduce((a, b) => a + b, 0) || 1;
+    let acc = 0;
+    return weights.map((w) => {
+      const start = acc / total;
+      acc += w;
+      return { start, end: acc / total };
     });
   }
 
   function renderSpokenSentences(text) {
     state.sentences = splitSentences(text);
+    state.sentenceBounds = computeSentenceBounds(state.sentences);
+    _lastActiveSentence = -1;
     el.spoken.innerHTML = "";
     state.sentences.forEach((sentence, i) => {
       const span = document.createElement("span");
@@ -216,9 +305,9 @@
       el.spoken.appendChild(span);
     });
     const hasText = state.sentences.length > 0;
-    el.spokenEmpty.classList.toggle("hidden", hasText);
-    el.spoken.classList.toggle("hidden", !hasText);
-    el.spokenTip.classList.toggle("hidden", !hasText);
+    el.spokenEmpty.classList.toggle("hidden", hasText || state.busy);
+    el.spoken.classList.toggle("hidden", !hasText || state.busy);
+    el.spokenTip.classList.toggle("hidden", !hasText || state.busy);
     el.copy.disabled = !hasText;
     el.download.disabled = !hasText;
   }
@@ -237,7 +326,9 @@
   }
 
   function updateContextDot() {
-    el.contextDot.classList.toggle("hidden", !el.pageContext.value.trim());
+    const hasVal = !!el.pageContext.value.trim();
+    el.contextDot.classList.toggle("hidden", !hasVal);
+    if (el.contextClear) el.contextClear.classList.toggle("hidden", !hasVal);
   }
 
   /* ---------- View Navigation ---------- */
@@ -290,9 +381,12 @@
       if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; }
     }
 
-    function setProgress(pct, label) {
-      el.progressFill.style.width = `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`;
-      el.progressText.textContent = label;
+    function setProgress(pct, curLabel, durLabel) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      el.audioSeek.value = String(clamped.toFixed(1));
+      el.audioSeek.style.setProperty("--seek-pct", `${clamped.toFixed(1)}%`);
+      if (curLabel !== undefined) el.audioTimeCur.textContent = curLabel;
+      if (durLabel !== undefined) el.audioTimeDur.textContent = durLabel;
     }
 
     function setState(s) {
@@ -302,13 +396,16 @@
       const isPaused = s === "paused";
       el.play.innerHTML = isPlaying ? ICONS.pause : ICONS.play;
       el.play.setAttribute("aria-label", isPlaying ? "Tạm dừng giọng đọc" : isPaused ? "Tiếp tục giọng đọc" : "Phát giọng đọc");
+      const hasEngine = !!(engine && text);
       el.audioStateLabel.textContent = isPlaying
         ? "Đang phát"
         : isPaused
           ? "Tạm dừng"
-          : engine && text
+          : hasEngine
             ? "Sẵn sàng"
-            : "Chưa có âm thanh";
+            : "Chọn tư liệu để tạo giọng đọc";
+      el.audioSubSep.classList.toggle("hidden", !hasEngine);
+      el.audioEngineLabel.classList.toggle("hidden", !hasEngine);
       el.stop.disabled = s === "idle";
       if (!isPlaying && keepAliveTimer) {
         clearInterval(keepAliveTimer);
@@ -320,18 +417,18 @@
     function updateEngineLabel() {
       if (engine === "audio") el.audioEngineLabel.textContent = "Edge-TTS (MP3)";
       else if (engine === "speech") el.audioEngineLabel.textContent = viVoice ? "Web Speech (VI)" : "Web Speech API";
-      else el.audioEngineLabel.textContent = "Chưa nạp âm thanh";
+      else el.audioEngineLabel.textContent = "";
     }
 
     function speakNext(myToken, retryCount = 0) {
       if (myToken !== token) return;
       if (idx >= chunks.length) {
-        setProgress(100, `${chunks.length}/${chunks.length}`);
+        setProgress(100, `${chunks.length}`, `${chunks.length} câu`);
         setState("idle");
         return;
       }
       highlightSentence(idx);
-      setProgress(((idx + 0.25) / Math.max(1, chunks.length)) * 100, `${idx + 1}/${chunks.length}`);
+      setProgress(((idx + 0.25) / Math.max(1, chunks.length)) * 100, `Câu ${idx + 1}`, `${chunks.length} câu`);
 
       const u = new SpeechSynthesisUtterance(chunks[idx]);
       u.lang = "vi-VN";
@@ -370,8 +467,8 @@
       }
       if (synth) synth.cancel();
       setState("idle");
-      if (engine === "speech") setProgress(0, `0/${chunks.length || state.sentences.length}`);
-      else if (engine === "audio" && audio) setProgress(0, `0:00`);
+      if (engine === "speech") setProgress(0, "Câu 0", `${chunks.length || state.sentences.length} câu`);
+      else if (engine === "audio" && audio) setProgress(0, "0:00", formatTime(audio.duration || 0));
     }
 
     function reset() {
@@ -380,10 +477,14 @@
       audio = null;
       text = "";
       chunks = [];
+      state.audioBase64 = null;
+      state.audioMime = null;
       el.play.disabled = true;
       el.replay.disabled = true;
       el.stop.disabled = true;
-      setProgress(0, "0/0");
+      el.audioSeek.disabled = true;
+      el.downloadAudio.disabled = true;
+      setProgress(0, "0:00", "0:00");
       updateEngineLabel();
       setState("idle");
     }
@@ -394,35 +495,63 @@
       chunks = splitSentences(text);
       const b64 = result.speech && result.speech.audio_base64;
       const mime = result.audio_mime_type || "audio/mpeg";
-      const realTts = b64 && mime === "audio/mpeg";
+      const realTts = !!(b64 && mime === "audio/mpeg");
+      state.audioBase64 = realTts ? b64 : null;
+      state.audioMime = realTts ? mime : null;
+      el.downloadAudio.disabled = !realTts;
 
       if (realTts) {
         engine = "audio";
         audio = new Audio(`data:${mime};base64,${b64}`);
+        audio.onloadedmetadata = () => {
+          setProgress(0, "0:00", formatTime(audio.duration || 0));
+        };
         audio.ontimeupdate = () => {
           if (!audio.duration) return;
-          setProgress((audio.currentTime / audio.duration) * 100, formatTime(audio.currentTime));
+          const ratio = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+          setProgress(ratio * 100, formatTime(audio.currentTime), formatTime(audio.duration));
+          if (state_ === "playing" && state.sentenceBounds.length > 0) {
+            const sIdx = state.sentenceBounds.findIndex((b) => ratio >= b.start && ratio < b.end);
+            highlightSentence(sIdx >= 0 ? sIdx : state.sentenceBounds.length - 1);
+          }
         };
         audio.onended = () => {
-          setProgress(100, formatTime(audio.duration || 0));
+          setProgress(100, formatTime(audio.duration || 0), formatTime(audio.duration || 0));
           setState("idle");
         };
-        setProgress(0, "0:00");
+        setProgress(0, "0:00", "0:00");
       } else if (synth && text) {
         engine = "speech";
         audio = null;
-        setProgress(0, `0/${chunks.length}`);
+        setProgress(0, "Câu 0", `${chunks.length} câu`);
       } else {
         engine = null;
         audio = null;
-        setProgress(0, "0/0");
+        setProgress(0, "0:00", "0:00");
       }
 
       const ok = !!engine && !!text;
       el.play.disabled = !ok;
       el.replay.disabled = !ok;
+      el.audioSeek.disabled = !ok;
       updateEngineLabel();
       setState("idle");
+    }
+
+    function seekToPercent(pct) {
+      if (!engine || !text) return;
+      const ratio = Math.max(0, Math.min(1, pct / 100));
+      if (engine === "audio" && audio && audio.duration) {
+        audio.currentTime = ratio * audio.duration;
+        setProgress(pct, formatTime(audio.currentTime), formatTime(audio.duration));
+        if (state.sentenceBounds.length > 0) {
+          const sIdx = state.sentenceBounds.findIndex((b) => ratio >= b.start && ratio < b.end);
+          highlightSentence(sIdx >= 0 ? sIdx : state.sentenceBounds.length - 1);
+        }
+      } else if (engine === "speech" && chunks.length > 0) {
+        const targetIdx = Math.min(chunks.length - 1, Math.floor(ratio * chunks.length));
+        startFrom(targetIdx);
+      }
     }
 
     function startFrom(sentenceIdx = 0) {
@@ -430,12 +559,16 @@
       stopAll();
       if (engine === "audio") {
         audio.playbackRate = getRate();
-        if (audio.duration && state.sentences.length > 0 && sentenceIdx > 0) {
-          audio.currentTime = (sentenceIdx / state.sentences.length) * audio.duration;
+        const bound = state.sentenceBounds[sentenceIdx];
+        if (audio.duration && bound && sentenceIdx > 0) {
+          audio.currentTime = bound.start * audio.duration;
         }
         audio
           .play()
-          .then(() => setState("playing"))
+          .then(() => {
+            setState("playing");
+            highlightSentence(sentenceIdx);
+          })
           .catch(() => setStatus("Nhấn nút Phát hoặc phím P để nghe giọng đọc.", "info"));
       } else {
         chunks = splitSentences(text);
@@ -468,6 +601,7 @@
       load,
       start: () => startFrom(0),
       startFrom,
+      seekToPercent,
       toggle,
       stop: stopAll,
       reset,
@@ -543,6 +677,7 @@
     el.spokenEmpty.classList.remove("hidden");
     el.ocr.textContent = "Chưa có dữ liệu nhận diện chữ.";
     el.ocr.classList.add("is-empty");
+    el.copyOcr.disabled = true;
     el.hint.textContent = "";
     el.hint.classList.add("hidden");
     resetLatency();
@@ -636,17 +771,22 @@
     const all = Number(lat.total_e2e_ms || q + o + c + t);
     const denom = Math.max(all, q + o + c + t, 0.001);
 
-    $("l-q").textContent = ms(q);
-    $("l-o").textContent = ms(o);
-    $("l-c").textContent = ms(c);
-    $("l-t").textContent = ms(t);
-    $("l-all").textContent = ms(all);
+    const setVal = (id, val) => {
+      const node = $(id);
+      node.textContent = formatDuration(val);
+      node.title = `${Number(val).toFixed(1)} ms`;
+    };
+    setVal("l-q", q);
+    setVal("l-o", o);
+    setVal("l-c", c);
+    setVal("l-t", t);
+    setVal("l-all", all);
 
     // Sync to Pipeline Inspector tab too
-    $("pm-lat-q").textContent = ms(q);
-    $("pm-lat-o").textContent = ms(o);
-    $("pm-lat-c").textContent = ms(c);
-    $("pm-lat-t").textContent = ms(t);
+    setVal("pm-lat-q", q);
+    setVal("pm-lat-o", o);
+    setVal("pm-lat-c", c);
+    setVal("pm-lat-t", t);
 
     const setBar = (id, val) => {
       const pct = val > 0 ? Math.max(5, Math.min(100, (val / denom) * 100)) : 0;
@@ -725,20 +865,82 @@
     renderHistory();
   });
 
-  /* ---------- API Call ---------- */
+  /* ---------- API Call (Real-Time SSE with Fallback & Cancel) ---------- */
+  function handleStageEvent(ev) {
+    const step = ev.step;
+    const st = ev.state;
+    if (st === "running") {
+      setStepperState({ [step]: { state: "running", label: "Đang chạy…" } });
+      const info = STAGE_TITLES[step];
+      if (info) {
+        el.loadingStage.textContent = info[0];
+        el.loadingSub.textContent = info[1];
+        setStatus(info[0], "busy");
+      }
+    } else if (st === "done" || st === "rejected") {
+      const dur = ev.ms !== undefined ? formatDuration(ev.ms) : "Xong";
+      setStepperState({
+        [step]: {
+          state: st,
+          label: dur,
+          title: ev.ms !== undefined ? `${Number(ev.ms).toFixed(1)} ms` : "",
+        },
+      });
+      if (step === "ocr" && ev.ocr_preview && ev.ocr_preview.trim()) {
+        el.loadingOcrPreview.textContent = `Đã nhận diện chữ OCR: “${ev.ocr_preview.trim()}”`;
+        el.loadingOcrPreview.classList.remove("hidden");
+      }
+    }
+  }
+
+  async function runStream(fd, signal) {
+    const res = await fetch("/api/describe-stream", { method: "POST", body: fd, signal });
+    if (res.status === 404 || res.status === 405) return null; // trigger fallback
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).detail || detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    if (!res.body || !res.body.getReader) return null;
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let finalResult = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIdx;
+      while ((sepIdx = buffer.indexOf("\n\n")) !== -1) {
+        const block = buffer.slice(0, sepIdx);
+        buffer = buffer.slice(sepIdx + 2);
+        let evName = "message";
+        const dataLines = [];
+        block.split("\n").forEach((line) => {
+          if (line.startsWith("event:")) evName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+        });
+        if (!dataLines.length) continue;
+        const payload = JSON.parse(dataLines.join("\n"));
+        if (evName === "stage") handleStageEvent(payload);
+        else if (evName === "result") finalResult = payload;
+        else if (evName === "error") throw new Error(payload.detail || "Lỗi xử lý pipeline.");
+      }
+    }
+    return finalResult;
+  }
+
   async function run(force = false, autoSpeak = true) {
     if (state.busy || !state.source) return;
     state.busy = true;
+    state.abortCtrl = new AbortController();
     setBusyUI(true);
     Speaker.stop();
     hideBanners();
-    setStepperState({
-      quality: { state: "running", label: "Đang chạy…" },
-      ocr: { state: "running", label: "Đang chạy…" },
-      vlm: { state: "running", label: "Đang chạy…" },
-      tts: { state: "running", label: "Đang chạy…" },
-    });
-    setStatus("Đang kiểm định chất lượng, nhận diện chữ OCR và tạo mô tả tiếng Việt…", "busy");
+    resetStepper();
+    handleStageEvent({ step: "quality", state: "running" });
 
     const fd = new FormData();
     fd.append("mode", getMode());
@@ -749,26 +951,42 @@
     fd.append("file", state.source.file);
 
     try {
-      const res = await fetch("/api/describe", { method: "POST", body: fd });
-      if (!res.ok) {
-        let detail = res.statusText;
-        try { detail = (await res.json()).detail || detail; } catch (_) {}
-        throw new Error(detail);
+      let data = await runStream(fd, state.abortCtrl.signal);
+      if (data === null) {
+        // Fallback to classic /api/describe if proxy strips streaming
+        const res = await fetch("/api/describe", { method: "POST", body: fd, signal: state.abortCtrl.signal });
+        if (!res.ok) {
+          let detail = res.statusText;
+          try { detail = (await res.json()).detail || detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        data = await res.json();
       }
-      render(await res.json(), autoSpeak, true);
-    } catch (err) {
-      resetStepper();
-      setStatus(`Lỗi: ${err.message}. Hãy kiểm tra server còn hoạt động không.`, "err");
-    } finally {
       state.busy = false;
       setBusyUI(false);
+      render(data, autoSpeak, true);
+    } catch (err) {
+      state.busy = false;
+      setBusyUI(false);
+      resetStepper();
+      if (err && err.name === "AbortError") {
+        setStatus("Đã hủy phân tích. Bạn có thể đổi ảnh hoặc chạy lại bất kỳ lúc nào.", "info");
+      } else {
+        setStatus(`Lỗi: ${err.message}. Hãy kiểm tra server còn hoạt động không.`, "err");
+      }
+    } finally {
+      state.abortCtrl = null;
     }
   }
 
   function renderResultMeta(d, spokenText) {
     const pills = [];
     const words = countWords(spokenText);
-    if (words > 0) pills.push(`<span class="meta-pill">${words} từ</span>`);
+    if (words > 0) {
+      pills.push(`<span class="meta-pill">${words} từ</span>`);
+      const estSec = Math.max(5, Math.round((words / 2.6) / getRate()));
+      pills.push(`<span class="meta-pill">~${estSec}s đọc</span>`);
+    }
     pills.push(`<span class="meta-pill">${MODE_LABELS[getMode()] || getMode()}</span>`);
     if (d.caption && typeof d.caption.confidence === "number") {
       const pct = Math.round(d.caption.confidence * 100);
@@ -791,6 +1009,7 @@
     const ocrText = d.ocr && d.ocr.ocr_text ? d.ocr.ocr_text : "";
     el.ocr.textContent = ocrText || "Không phát hiện chữ trong hình minh họa này.";
     el.ocr.classList.toggle("is-empty", !ocrText);
+    el.copyOcr.disabled = !ocrText;
     if (d.ocr && d.ocr.spatial_hint) {
       el.hint.textContent = `Bố cục không gian: ${d.ocr.spatial_hint}`;
       el.hint.classList.remove("hidden");
@@ -801,26 +1020,26 @@
 
     if (d.status === "quality_rejected") {
       setStepperState({
-        quality: { state: "rejected", label: ms(lat.quality_ms) },
+        quality: { state: "rejected", label: formatDuration(lat.quality_ms) },
         ocr: { state: "idle", label: "Bỏ qua" },
         vlm: { state: "idle", label: "Bỏ qua" },
-        tts: { state: "done", label: ms(lat.tts_ms) },
+        tts: { state: "done", label: formatDuration(lat.tts_ms) },
       });
       el.rejectedText.textContent = (d.quality && d.quality.guidance_text) || "Ảnh chưa đạt chất lượng.";
       el.rejected.classList.remove("hidden");
       setStatus("Ảnh chưa đạt chuẩn chất lượng. Bạn có thể đổi ảnh hoặc chọn “Vẫn tiếp tục”.", "err");
     } else {
       setStepperState({
-        quality: { state: "done", label: ms(lat.quality_ms) },
-        ocr: { state: "done", label: ms(lat.ocr_ms) },
-        vlm: { state: "done", label: ms(lat.caption_ms) },
-        tts: { state: "done", label: ms(lat.tts_ms) },
+        quality: { state: "done", label: formatDuration(lat.quality_ms), title: `${Number(lat.quality_ms || 0).toFixed(1)} ms` },
+        ocr: { state: "done", label: formatDuration(lat.ocr_ms), title: `${Number(lat.ocr_ms || 0).toFixed(1)} ms` },
+        vlm: { state: "done", label: formatDuration(lat.caption_ms), title: `${Number(lat.caption_ms || 0).toFixed(1)} ms` },
+        tts: { state: "done", label: formatDuration(lat.tts_ms), title: `${Number(lat.tts_ms || 0).toFixed(1)} ms` },
       });
       if (d.caption && d.caption.is_uncertain) el.uncertain.classList.remove("hidden");
       setStatus(
         autoSpeak
-          ? `Hoàn tất trong ${ms(lat.total_e2e_ms)}. Đang phát giọng đọc…`
-          : `Hoàn tất trong ${ms(lat.total_e2e_ms)}. Nhấn nút Phát hoặc phím P để nghe.`,
+          ? `Hoàn tất trong ${formatDuration(lat.total_e2e_ms)}. Đang phát giọng đọc…`
+          : `Hoàn tất trong ${formatDuration(lat.total_e2e_ms)}. Nhấn nút Phát hoặc phím P để nghe.`,
         "ok"
       );
       if (saveToHistory) recordHistory(d);
@@ -841,11 +1060,59 @@
   });
 
   el.force.addEventListener("click", () => run(true, true));
+  el.cancelBtn.addEventListener("click", () => {
+    if (state.abortCtrl) state.abortCtrl.abort();
+  });
+  el.engineBadge.addEventListener("click", () => switchView("pipeline"));
   el.play.addEventListener("click", () => Speaker.toggle());
   el.replay.addEventListener("click", () => Speaker.start());
   el.stop.addEventListener("click", () => {
     Speaker.stop();
     setStatus("Đã dừng giọng đọc.", "info");
+  });
+  el.audioSeek.addEventListener("input", () => {
+    Speaker.seekToPercent(parseFloat(el.audioSeek.value) || 0);
+  });
+
+  el.downloadAudio.addEventListener("click", () => {
+    if (!state.audioBase64) return;
+    const title = state.source ? state.source.title : "mo-ta-lich-su";
+    const a = document.createElement("a");
+    a.href = `data:${state.audioMime || "audio/mpeg"};base64,${state.audioBase64}`;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
+
+  document.querySelectorAll(".ctx-chip[data-preset]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      el.pageContext.value = chip.dataset.preset || "";
+      state.resultReadyForCurrent = false;
+      updateContextDot();
+      el.pageContext.focus();
+    });
+  });
+
+  if (el.contextClear) {
+    el.contextClear.addEventListener("click", () => {
+      el.pageContext.value = "";
+      state.resultReadyForCurrent = false;
+      updateContextDot();
+    });
+  }
+
+  el.copyOcr.addEventListener("click", async () => {
+    if (el.ocr.classList.contains("is-empty")) return;
+    const text = el.ocr.textContent.trim();
+    if (!text) return;
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {}
+    }
+    if (state.copyOcrTimer) clearTimeout(state.copyOcrTimer);
+    el.copyOcr.textContent = ok ? "Đã chép" : "Lỗi";
+    state.copyOcrTimer = setTimeout(() => { el.copyOcr.textContent = "Chép OCR"; }, 1600);
   });
 
   el.contextToggle.addEventListener("click", () => {
@@ -1006,7 +1273,11 @@
     })
     .then((h) => {
       const mode = h.plugin_mode || "mock";
-      const label = ENGINE_LABELS[mode] || `Chế độ: ${mode}`;
+      const adapterShort = h.adapter_name
+        ? (h.adapter_name.startsWith("e2_") ? "E2-3B" : h.adapter_name.startsWith("e3_") ? "E3-2B" : h.adapter_name)
+        : "";
+      const baseLabel = ENGINE_LABELS[mode] || `Chế độ: ${mode}`;
+      const label = adapterShort ? `${baseLabel} · ${adapterShort}` : baseLabel;
       el.engineBadge.dataset.mode = mode;
       el.engineLabel.textContent = label;
       el.pipelineModePill.dataset.mode = mode;

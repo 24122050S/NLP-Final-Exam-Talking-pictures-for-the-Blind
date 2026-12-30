@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <a href="#main" class="skip-link">Chuyển tới nội dung chính</a>
@@ -60,14 +60,17 @@
       </nav>
 
       <div class="topbar-actions">
-        <span id="engine-badge" class="engine-badge" data-mode="loading" role="status" title="Đang kiểm tra backend">
+        <button id="engine-badge" type="button" class="engine-badge" data-mode="loading" title="Nhấn để xem chi tiết đường ống AI">
           <span class="engine-dot" aria-hidden="true"></span>
           <span id="engine-label">Đang kết nối…</span>
-        </span>
-        <button id="contrast-btn" type="button" class="icon-btn" aria-pressed="false" aria-label="Bật hoặc tắt chế độ tương phản cao" title="Tương phản cao (C)">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+        </button>
+        <button id="contrast-btn" type="button" class="icon-btn" aria-pressed="false" aria-label="Chuyển chế độ Sáng hoặc Tối bảo tàng" title="Chế độ tối bảo tàng (C)">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+          </svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
           </svg>
         </button>
         <button id="help-btn" type="button" class="icon-btn" aria-haspopup="dialog" aria-label="Mở bảng phím tắt" title="Phím tắt (?)">
@@ -189,8 +192,15 @@
               </svg>
             </button>
             <div id="context-panel" class="context-panel hidden">
+              <div class="ctx-chips" role="group" aria-label="Gợi ý ngữ cảnh nhanh">
+                <button type="button" class="ctx-chip" data-preset="Sách giáo khoa Lịch sử và Địa lí lớp 9 — hình ảnh tư liệu minh họa bài học.">SGK Lịch sử 9</button>
+                <button type="button" class="ctx-chip" data-preset="Lịch sử Việt Nam bằng tranh (NXB Trẻ) — tranh minh họa sự kiện lịch sử.">Sách tranh VN</button>
+                <button type="button" class="ctx-chip" data-preset="Lược đồ chiến dịch lịch sử Việt Nam — mô tả địa danh, hướng tiến công và mốc thời gian.">Bản đồ chiến dịch</button>
+                <button type="button" class="ctx-chip" data-preset="Ảnh chân dung nhân vật lịch sử tư liệu — mô tả bối cảnh, trang phục và tư thế, không suy đoán màu sắc nếu là ảnh đen trắng.">Chân dung tư liệu</button>
+                <button id="context-clear" type="button" class="ctx-chip ctx-chip-clear hidden" aria-label="Xóa ngữ cảnh">Xóa</button>
+              </div>
               <label for="page-context" class="sr-only">Nội dung ngữ cảnh trang sách</label>
-              <textarea id="page-context" rows="2" placeholder="Ví dụ: Chương 2 — Khởi nghĩa Hai Bà Trưng năm 40 tại Mê Linh…"></textarea>
+              <textarea id="page-context" rows="2" placeholder="Ví dụ: Chân dung V.I. Lênin làm việc tại phòng — SGK Lịch sử 9…"></textarea>
             </div>
           </div>
 
@@ -210,7 +220,7 @@
 
       <!-- RIGHT STAGE: WARM ARCHIVAL READING FOLIO -->
       <section class="folio-pane" aria-label="Bản mô tả và bằng chứng phân tích">
-        <!-- 4-Stage Pipeline Stepper -->
+        <!-- 4-Stage Pipeline Stepper (Crisp 4-column grid, zero scrollbars) -->
         <div class="pipeline-stepper" aria-label="Tiến trình xử lý 4 bước">
           <div class="p-step" data-step="quality" data-state="idle">
             <span class="p-node mono">01</span>
@@ -219,7 +229,6 @@
               <span id="st-q" class="mono">Chờ</span>
             </div>
           </div>
-          <div class="p-line" aria-hidden="true"></div>
           <div class="p-step" data-step="ocr" data-state="idle">
             <span class="p-node mono">02</span>
             <div class="p-info">
@@ -227,7 +236,6 @@
               <span id="st-o" class="mono">Chờ</span>
             </div>
           </div>
-          <div class="p-line" aria-hidden="true"></div>
           <div class="p-step" data-step="vlm" data-state="idle">
             <span class="p-node mono">03</span>
             <div class="p-info">
@@ -235,7 +243,6 @@
               <span id="st-c" class="mono">Chờ</span>
             </div>
           </div>
-          <div class="p-line" aria-hidden="true"></div>
           <div class="p-step" data-step="tts" data-state="idle">
             <span class="p-node mono">04</span>
             <div class="p-info">
@@ -327,6 +334,31 @@
             </ol>
           </div>
 
+          <!-- Live GPU Processing Skeleton -->
+          <div id="spoken-loading" class="folio-loading hidden" aria-busy="true" aria-live="polite">
+            <div class="loading-head">
+              <div class="loading-meta">
+                <span class="spinner" aria-hidden="true"></span>
+                <div>
+                  <strong id="loading-stage">Đang kiểm định chất lượng ảnh…</strong>
+                  <span id="loading-sub" class="loading-sub">Hệ thống đang xử lý từng tầng AI trên GPU</span>
+                </div>
+              </div>
+              <div class="loading-right">
+                <span id="loading-elapsed" class="loading-timer mono">00:00</span>
+                <button id="cancel-btn" type="button" class="tool-btn tool-btn-danger">Hủy</button>
+              </div>
+            </div>
+            <div id="loading-ocr-preview" class="loading-ocr hidden"></div>
+            <div class="loading-skeleton" aria-hidden="true">
+              <div class="skel-line w-92"></div>
+              <div class="skel-line w-100"></div>
+              <div class="skel-line w-85"></div>
+              <div class="skel-line w-96"></div>
+              <div class="skel-line w-64"></div>
+            </div>
+          </div>
+
           <!-- Active Synchronized Reading Body -->
           <div id="spoken" class="spoken-text hidden" aria-label="Nội dung mô tả có thể nhấn từng câu để đọc"></div>
           <p id="spoken-tip" class="spoken-tip hidden">Nhấn vào bất kỳ câu nào phía trên để nghe lại từ câu đó.</p>
@@ -336,8 +368,11 @@
         <div class="evidence-grid">
           <article class="evidence-card" aria-labelledby="h-ocr">
             <div class="evidence-head">
-              <h3 id="h-ocr" class="eyebrow">Văn bản OCR &amp; Bố cục</h3>
-              <span class="source-tag mono">Track C</span>
+              <h3 id="h-ocr" class="eyebrow">OCR &amp; Bố cục</h3>
+              <div class="evidence-head-right">
+                <button id="copy-ocr-btn" type="button" class="tool-btn tool-btn-xs" disabled aria-label="Sao chép văn bản OCR">Chép OCR</button>
+                <span class="source-tag mono">Track C</span>
+              </div>
             </div>
             <p id="ocr" class="ocr-text is-empty">Chưa có dữ liệu nhận diện chữ.</p>
             <p id="hint" class="spatial-hint hidden"></p>
@@ -465,9 +500,9 @@
         <div class="player-meta">
           <strong id="player-title">Chưa có bản đọc</strong>
           <div class="player-sub">
-            <span id="audio-state-label">Sẵn sàng</span>
-            <span aria-hidden="true">·</span>
-            <span id="audio-engine-label" class="mono">Chưa nạp âm thanh</span>
+            <span id="audio-state-label">Chọn tư liệu để tạo giọng đọc</span>
+            <span id="audio-sub-sep" class="hidden" aria-hidden="true">·</span>
+            <span id="audio-engine-label" class="mono hidden"></span>
           </div>
         </div>
       </div>
@@ -493,10 +528,9 @@
         </div>
 
         <div class="progress-wrap">
-          <div class="progress-track" aria-hidden="true">
-            <div id="audio-progress-fill" class="progress-fill"></div>
-          </div>
-          <span id="audio-progress-text" class="progress-text mono">0/0</span>
+          <span id="audio-time-cur" class="progress-text mono">0:00</span>
+          <input id="audio-seek" class="seek-slider" type="range" min="0" max="100" step="0.5" value="0" disabled aria-label="Tua vị trí giọng đọc" />
+          <span id="audio-time-dur" class="progress-text progress-text-right mono">0:00</span>
         </div>
       </div>
 
@@ -504,6 +538,13 @@
         <div class="eq" aria-hidden="true">
           <span></span><span></span><span></span><span></span>
         </div>
+        <button id="download-audio-btn" type="button" class="transport-btn" disabled aria-label="Tải tệp âm thanh MP3" title="Tải giọng đọc (.mp3)">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
         <div class="speed-control">
           <label for="rate" class="sr-only">Tốc độ đọc</label>
           <input id="rate" class="speed-slider" type="range" min="0.8" max="1.5" step="0.1" value="1.0" />
@@ -527,7 +568,7 @@
         <tr><td><kbd>S</kbd></td><td>Dừng hẳn giọng đọc</td></tr>
         <tr><td><kbd>R</kbd></td><td>Đọc lại từ đầu</td></tr>
         <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Ngắn gọn / Trung bình / Chi tiết</td></tr>
-        <tr><td><kbd>C</kbd></td><td>Bật / tắt chế độ tương phản cao</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Chuyển chế độ Sáng / Tối bảo tàng</td></tr>
         <tr><td><kbd>?</kbd></td><td>Mở bảng phím tắt</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Đóng hộp thoại</td></tr>
       </tbody>
@@ -537,6 +578,6 @@
     </div>
   </dialog>
 
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

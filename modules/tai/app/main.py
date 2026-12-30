@@ -10,12 +10,14 @@ Run locally:
 
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, AsyncIterator, Dict
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from modules.tai.app.gemini_vision import load_env_gemini_key
@@ -162,6 +164,7 @@ async def health() -> Dict[str, Any]:
         "gemini_configured": gemini_ready,
         "use_real_plugins_env": reg.use_real_plugins,
         "active_plugins": reg.active_plugins,
+        "adapter_name": reg.adapter_name,
     }
 
 
@@ -211,3 +214,71 @@ async def describe_image(
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return JSONResponse(content=result.to_dict())
+
+
+@app.post("/api/describe-stream")
+async def describe_image_stream(
+    file: UploadFile = File(...),
+    mode: str = Form("medium"),
+    speech_rate: float = Form(1.0),
+    lang: str = Form("vi"),
+    page_context: str = Form(""),
+    bypass_quality_gate: bool = Form(False),
+) -> StreamingResponse:
+    """Server-Sent Events endpoint emitting real-time 4-stage pipeline telemetry + final JSON result."""
+    if mode not in {"concise", "medium", "detailed"}:
+        raise HTTPException(status_code=400, detail="mode must be one of: concise, medium, detailed")
+    if not (0.5 <= speech_rate <= 2.0):
+        raise HTTPException(status_code=400, detail="speech_rate must be between 0.5 and 2.0")
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+
+    reg = get_registry()
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[tuple[str, Dict[str, Any]] | None] = asyncio.Queue()
+
+    def _on_stage(step: str, status: str, payload: Dict[str, Any]) -> None:
+        event_data = {"step": step, "state": status, **payload}
+        loop.call_soon_threadsafe(queue.put_nowait, ("stage", event_data))
+
+    def _worker() -> None:
+        try:
+            result = reg.run_pipeline(
+                image_bytes=image_bytes,
+                mode=mode,
+                lang=lang,
+                speech_rate=speech_rate,
+                page_context=page_context,
+                bypass_quality_gate=bypass_quality_gate,
+                on_stage=_on_stage,
+            )
+            loop.call_soon_threadsafe(queue.put_nowait, ("result", result.to_dict()))
+        except Exception as exc:
+            loop.call_soon_threadsafe(queue.put_nowait, ("error", {"detail": str(exc)}))
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, None)
+
+    async def _event_gen() -> AsyncIterator[str]:
+        fut = loop.run_in_executor(None, _worker)
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                ev_name, ev_data = item
+                yield f"event: {ev_name}\ndata: {json.dumps(ev_data, ensure_ascii=False)}\n\n"
+        finally:
+            if not fut.done():
+                pass
+
+    return StreamingResponse(
+        _event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
